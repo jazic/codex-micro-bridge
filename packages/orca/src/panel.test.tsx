@@ -8,14 +8,14 @@ function makeState(title: string): any {
     slot: i,
     label: `A${i + 1}`,
     agentId: i === 0 ? 'sess-1' : null,
-    title: i === 0 ? title : '未分配 agent',
+    title: i === 0 ? title : 'Unassigned agent',
     workspaceName: 'demo',
     workspaceId: i === 0 ? 'ws1' : null,
     terminalId: i === 0 ? 'term-1' : null,
     kind: i === 0 ? 'terminal' : '',
     agentName: i === 0 ? 'claude' : '',
     phase: i === 0 ? 'awaiting' : 'unassigned',
-    phaseLabel: i === 0 ? '等待确认' : '未分配',
+    phaseLabel: i === 0 ? 'Waiting' : 'Unassigned',
     colorHex: i === 0 ? '#FF5500' : '#1F2937',
     state: i === 0 ? 'blocked' : '',
     unread: false,
@@ -100,36 +100,36 @@ test('shows interactive MADE90 keyboard, inspects A1 slot, and focuses via worke
   let focusedIndex = -1
   const host = mockHost({
     requests: {
-      'micro.getState': () => makeState('Claude 修 bug'),
+      'micro.getState': () => makeState('Claude fix bug'),
       'micro.focusSlot': ({ index }: any) => {
         focusedIndex = index
-        return makeState('Claude 修 bug（已聚焦）')
+        return makeState('Claude fix bug (focused)')
       },
-      'micro.refresh': () => makeState('Claude 修 bug'),
-      'micro.testLed': () => makeState('Claude 修 bug'),
-      'micro.simulateKey': () => makeState('Claude 修 bug'),
-      'micro.togglePin': () => makeState('Claude 修 bug'),
-      'micro.learnRaw': () => makeState('Claude 修 bug'),
-      'micro.resetLayout': () => makeState('Claude 修 bug'),
+      'micro.refresh': () => makeState('Claude fix bug'),
+      'micro.testLed': () => makeState('Claude fix bug'),
+      'micro.simulateKey': () => makeState('Claude fix bug'),
+      'micro.togglePin': () => makeState('Claude fix bug'),
+      'micro.learnRaw': () => makeState('Claude fix bug'),
+      'micro.resetLayout': () => makeState('Claude fix bug'),
       'micro.openPrivacy': () => ({ ok: true }),
       'micro.checkUpdate': () => ({ ok: true, currentVersion: '0.2.1', latestVersion: '0.2.1', hasUpdate: false }),
-      'micro.saveConfig': () => makeState('Claude 修 bug')
+      'micro.saveConfig': () => makeState('Claude fix bug')
     }
   })
   const view = await mount(panel, { host })
 
-  assert.ok(view.find({ text: '已连接' }))
-  assert.ok(view.find({ text: /电量 87%/ }))
+  assert.ok(view.find({ text: 'Connected' }))
+  assert.ok(view.find({ text: /Battery 87%/ }))
   assert.ok(view.find({ text: '+' }))
   assert.ok(view.find({ text: 'Enter' }))
 
-  // Press the A1 keycap ('等待') to inspect slot 0 directly on the keyboard tab
-  await view.press({ text: '等待' })
-  assert.ok(view.find({ text: 'Claude 修 bug' }))
+  // Press the A1 keycap ('Waiting') to inspect slot 0 directly on the keyboard tab
+  await view.press({ text: 'Waiting' })
+  assert.ok(view.find({ text: 'Claude fix bug' }))
 
-  await view.press({ text: '聚焦 A1' })
+  await view.press({ text: 'Focus A1' })
   assert.equal(focusedIndex, 0)
-  assert.ok(view.find({ text: 'Claude 修 bug（已聚焦）' }))
+  assert.ok(view.find({ text: 'Claude fix bug (focused)' }))
 
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.refusals, [])
@@ -140,7 +140,7 @@ test('hides HIVE bind-A1 in codex_micro view and shows disabled hint when ambien
   const host = mockHost({
     requests: {
       'micro.getState': () => {
-        const s = makeState('Claude 修 bug')
+        const s = makeState('Claude fix bug')
         s.effectiveLayoutView = 'codex_micro'
         s.config.ambientSync = false
         return s
@@ -150,8 +150,8 @@ test('hides HIVE bind-A1 in codex_micro view and shows disabled hint when ambien
   const view = await mount(panel, { host })
 
   await view.select({ label: 'Codex Micro' }, 'settings')
-  assert.ok(view.find({ text: '已关闭大灯箱 / 氛围灯联动' }))
-  assert.equal(view.findAll({ label: 'MADE90 专属 · HIVE 大灯箱镜像通道' }).length, 0)
+  assert.ok(view.find({ text: 'Lightbox / ambient LED sync is off' }))
+  assert.equal(view.findAll({ label: 'MADE90 Only · HIVE Lightbox Mirror Channel' }).length, 0)
 
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.refusals, [])

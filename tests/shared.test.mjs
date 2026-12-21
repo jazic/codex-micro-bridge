@@ -35,7 +35,7 @@ test('protocol: LED palettes, ambient selection, RPC requests and parsing', () =
   assert.equal(protocol.LED_EFFECT.OFF, 0);
   assert.equal(protocol.styleForPhase('thinking', 'high').effect, protocol.LED_EFFECT.BREATH);
   assert.equal(protocol.styleForPhase('tool', 'soft').hex, '#8B5CF6');
-  assert.equal(protocol.styleForPhase('unknown-phase').label, '未分配');
+  assert.equal(protocol.styleForPhase('unknown-phase').label, 'Unassigned');
   assert.equal(protocol.paletteForPreset('missing'), protocol.LED_PALETTES.high);
   assert.equal(protocol.scaleRgbColor(0xFFFFFF, 0.5), 0x808080);
   assert.equal(protocol.scaleRgbColor(0xFF0000, 0), 0);

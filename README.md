@@ -1,81 +1,81 @@
 # Codex Micro Bridge
 
-> 作者：zhongzhaorui
+> Upstream author: [zhongzhaorui](https://github.com/alexzhong233/codex-micro-bridge) (`alexzhong233/codex-micro-bridge`). This English fork is maintained at `jazic/codex-micro-bridge`.
 
-将 **Work Louder Codex Micro** 与 **MelGeek MADE90（Codex 模式）** 接入 **Antigravity** 与 **Orca** 的统一硬件联动插件仓库：提供实时 6 槽位 Agent 状态灯效、可视化键位映射、自定义动作触发，以及双端 Sticky Owner 宿主协调。
+Unified hardware bridge repository connecting **Work Louder Codex Micro** and **MelGeek MADE90 (Codex Mode)** to **Antigravity** and **Orca**: live 6-slot agent status LEDs, visual keymap configuration, customizable hardware actions, and Sticky Owner coordination across both IDEs.
 
-## 仓库结构
+## Repository Structure
 
 ```text
 codex-micro-bridge/
-├── native/                     # 原生桥与 Hook 源码（Antigravity 与 Orca 共用 HID 桥）
-│   ├── hid/macos/              # macOS IOHID + CGEvent + NSWorkspace 原生桥 (Objective-C)
-│   ├── hid/win/                # Windows hid.dll + SendInput 原生桥 (Go)
-│   ├── hook/macos/             # Antigravity hook UNIX socket 客户端 (C)
-│   └── hook/win/               # Antigravity hook loopback TCP 客户端 (Go)
+├── native/                     # Native bridge & hook sources (shared HID bridge for Antigravity and Orca)
+│   ├── hid/macos/              # macOS IOHID + CGEvent + NSWorkspace native bridge (Objective-C)
+│   ├── hid/win/                # Windows hid.dll + SendInput native bridge (Go)
+│   ├── hook/macos/             # Antigravity hook UNIX socket client (C)
+│   └── hook/win/               # Antigravity hook loopback TCP client (Go)
 ├── packages/
-│   ├── shared/                 # 双端共用核心源码（协议、Sticky Owner、配置与动作核心）
-│   ├── agy/                    # Antigravity 插件 (codex-micro-agy)
-│   └── orca/                   # Orca 插件 (codex-micro-orca)
+│   ├── shared/                 # Shared core modules (protocol, Sticky Owner, config & action core)
+│   ├── agy/                    # Antigravity plugin (codex-micro-agy)
+│   └── orca/                   # Orca plugin (codex-micro-orca)
 ├── scripts/
-│   ├── build-native.sh         # 编译原生二进制（Go 构建开启 -trimpath -ldflags="-s -w"）
-│   ├── sync-shared.mjs         # 将 packages/shared 同步/校验到 agy 与 orca 独立包目录
-│   ├── install-agy.sh          # 同步共享模块、编译并安装 Antigravity 插件到 ~/.gemini/config/plugins/codex-micro-agy
-│   └── install-orca.sh         # 同步共享模块、编译并校验 Orca 插件 packages/orca
+│   ├── build-native.sh         # Compile native binaries (Go builds use -trimpath -ldflags="-s -w")
+│   ├── sync-shared.mjs         # Sync/verify packages/shared into standalone agy and orca packages
+│   ├── install-agy.sh          # Sync shared modules, build, and install Antigravity plugin to ~/.gemini/config/plugins/codex-micro-agy
+│   └── install-orca.sh         # Sync shared modules, build, and validate Orca plugin at packages/orca
 ├── tests/
-│   └── shared.test.mjs         # 共享核心模块与 hook-bridge 单元测试
+│   └── shared.test.mjs         # Unit tests for shared core modules and hook-bridge
 └── .github/workflows/release.yml
 ```
 
-## 快速构建与安装
+## Quick Build & Install
 
-> 仓库默认通过 `.gitignore` 排除预编译二进制产物；Windows Go 交叉编译使用 `-trimpath -ldflags="-s -w"`，不携带宿主机本地路径。
+> Prebuilt binaries are excluded via `.gitignore`. Windows Go cross-compilation uses `-trimpath -ldflags="-s -w"` so no local host paths are embedded.
 
-### 1. 构建全部原生产物
+### 1. Build All Native Binaries
 
 ```sh
 sh scripts/build-native.sh
 ```
 
-会生成：
-- `packages/agy/native/`：`codex-micro-hid`、`codex-micro-hid.exe`、`codex-micro-hook`、`codex-micro-hook.exe`
-- `packages/orca/native/`：`codex-micro-hid`、`codex-micro-hid.exe`
+Produces:
+- `packages/agy/native/`: `codex-micro-hid`, `codex-micro-hid.exe`, `codex-micro-hook`, `codex-micro-hook.exe`
+- `packages/orca/native/`: `codex-micro-hid`, `codex-micro-hid.exe`
 
-### 2. 安装到 Antigravity
+### 2. Install for Antigravity
 
 ```sh
 sh scripts/install-agy.sh
 ```
 
-### 3. 校验 / 加载 Orca 插件
+### 3. Validate / Install the Orca Plugin
 
 ```sh
-# 方式 A：直接从 GitHub 远程一键安装（首次运行会自动从对应 Release 下载并 SHA-256 校验原生桥）
-orca plugin install alexzhong233/codex-micro-bridge
-# 按提示带 --approve <fingerprint> 确认安装
+# Option A: Install directly from GitHub (downloads & SHA-256 verifies the native bridge on first run)
+orca plugin install jazic/codex-micro-bridge
+# Confirm with --approve <fingerprint> as prompted
 
-# 方式 B：本地源码构建并安装
+# Option B: Build from local source and install
 sh scripts/install-orca.sh
 orca plugin install ./packages/orca
-# 或开发模式加载：
+# Or load in dev mode:
 orca plugin dev load ./packages/orca --approve
 ```
 
-## 测试
+## Testing
 
 ```sh
-# 共享核心与 hook-bridge 单元测试 / 同步校验
+# Shared core & hook-bridge unit tests + sync check
 node --test tests/shared.test.mjs
 node scripts/sync-shared.mjs --check
 
-# Go 协议与 Windows hook 单元测试
+# Go protocol & Windows hook unit tests
 go -C native/hid/win test ./...
 go -C native/hook/win test ./...
 
-# Orca 插件单元测试与面板检查
+# Orca plugin unit tests & panel check
 MICRO_ORCA_NO_HARDWARE=1 orca plugin test ./packages/orca
 ```
 
-## 双端共存说明
+## Dual-IDE Coexistence
 
-同时启用 Antigravity 端与 Orca 端插件时，两端通过 `~/.config/codex-micro/owner.json` 自动协调 Sticky Owner 归属：切换前台 IDE 窗口或触发宿主交接动作时，自动平滑交接按键事件与 6 槽位 LED 状态。
+When both the Antigravity and Orca plugins are enabled, they coordinate Sticky Owner control automatically via `~/.config/codex-micro/owner.json`: switching the frontmost IDE window or triggering the host handover action smoothly transfers key events and 6-slot LED control.

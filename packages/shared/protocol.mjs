@@ -15,22 +15,22 @@ export const LED_EFFECT = {
 
 export const LED_PALETTES = {
   high: {
-    unassigned: { hex: '#1F2937', colorInt: 0x000000, brightnessMul: 0.0, effect: LED_EFFECT.OFF, speed: 0.5, label: '未分配' },
-    idle:       { hex: '#FFFFFF', colorInt: 0xFFFFFF, brightnessMul: 0.4, effect: LED_EFFECT.SOLID, speed: 0.5, label: '空闲待命' },
-    thinking:   { hex: '#0044FF', colorInt: 0x0044FF, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 0.65, label: '思考中' },
-    tool:       { hex: '#9900FF', colorInt: 0x9900FF, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 0.85, label: '执行工具' },
-    awaiting:   { hex: '#FF5500', colorInt: 0xFF5500, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 0.9, label: '等待确认' },
-    done:       { hex: '#00FF33', colorInt: 0x00FF33, brightnessMul: 1.0, effect: LED_EFFECT.SOLID, speed: 0.5, label: '已完成' },
-    error:      { hex: '#FF0011', colorInt: 0xFF0011, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 1.0, label: '异常' },
+    unassigned: { hex: '#1F2937', colorInt: 0x000000, brightnessMul: 0.0, effect: LED_EFFECT.OFF, speed: 0.5, label: 'Unassigned' },
+    idle:       { hex: '#FFFFFF', colorInt: 0xFFFFFF, brightnessMul: 0.4, effect: LED_EFFECT.SOLID, speed: 0.5, label: 'Idle' },
+    thinking:   { hex: '#0044FF', colorInt: 0x0044FF, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 0.65, label: 'Thinking' },
+    tool:       { hex: '#9900FF', colorInt: 0x9900FF, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 0.85, label: 'Tool' },
+    awaiting:   { hex: '#FF5500', colorInt: 0xFF5500, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 0.9, label: 'Waiting' },
+    done:       { hex: '#00FF33', colorInt: 0x00FF33, brightnessMul: 1.0, effect: LED_EFFECT.SOLID, speed: 0.5, label: 'Done' },
+    error:      { hex: '#FF0011', colorInt: 0xFF0011, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 1.0, label: 'Error' },
   },
   soft: {
-    unassigned: { hex: '#1F2937', colorInt: 0x000000, brightnessMul: 0.0, effect: LED_EFFECT.OFF, speed: 0.5, label: '未分配' },
-    idle:       { hex: '#F3F4F6', colorInt: 0xFFFFFF, brightnessMul: 0.45, effect: LED_EFFECT.SOLID, speed: 0.5, label: '空闲待命' },
-    thinking:   { hex: '#3B82F6', colorInt: 0x3B82F6, brightnessMul: 0.95, effect: LED_EFFECT.BREATH, speed: 0.65, label: '思考中' },
-    tool:       { hex: '#8B5CF6', colorInt: 0x8B5CF6, brightnessMul: 0.95, effect: LED_EFFECT.BREATH, speed: 0.85, label: '执行工具' },
-    awaiting:   { hex: '#F59E0B', colorInt: 0xF59E0B, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 0.9, label: '等待确认' },
-    done:       { hex: '#22C55E', colorInt: 0x22C55E, brightnessMul: 0.9, effect: LED_EFFECT.SOLID, speed: 0.5, label: '已完成' },
-    error:      { hex: '#EF4444', colorInt: 0xEF4444, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 1.0, label: '异常' },
+    unassigned: { hex: '#1F2937', colorInt: 0x000000, brightnessMul: 0.0, effect: LED_EFFECT.OFF, speed: 0.5, label: 'Unassigned' },
+    idle:       { hex: '#F3F4F6', colorInt: 0xFFFFFF, brightnessMul: 0.45, effect: LED_EFFECT.SOLID, speed: 0.5, label: 'Idle' },
+    thinking:   { hex: '#3B82F6', colorInt: 0x3B82F6, brightnessMul: 0.95, effect: LED_EFFECT.BREATH, speed: 0.65, label: 'Thinking' },
+    tool:       { hex: '#8B5CF6', colorInt: 0x8B5CF6, brightnessMul: 0.95, effect: LED_EFFECT.BREATH, speed: 0.85, label: 'Tool' },
+    awaiting:   { hex: '#F59E0B', colorInt: 0xF59E0B, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 0.9, label: 'Waiting' },
+    done:       { hex: '#22C55E', colorInt: 0x22C55E, brightnessMul: 0.9, effect: LED_EFFECT.SOLID, speed: 0.5, label: 'Done' },
+    error:      { hex: '#EF4444', colorInt: 0xEF4444, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 1.0, label: 'Error' },
   },
 };
 

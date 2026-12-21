@@ -48,7 +48,7 @@ const PLUGIN_VERSION = (() => {
     return '0.2.1'
   }
 })()
-const GITHUB_REPO = 'alexzhong233/codex-micro-bridge'
+const GITHUB_REPO = 'jazic/codex-micro-bridge'
 
 function compareSemver(a: string, b: string): number {
   const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
@@ -94,7 +94,7 @@ async function checkGithubUpdate() {
       releaseUrl
     }
   } catch (err: any) {
-    return { ok: false, currentVersion: PLUGIN_VERSION, error: err?.message || '检查失败' }
+    return { ok: false, currentVersion: PLUGIN_VERSION, error: err?.message || 'Check failed' }
   }
 }
 
@@ -207,7 +207,7 @@ function computeSlots(entries: AgentEntry[]): MicroSlot[] {
       slot: i,
       label: `A${i + 1}`,
       agentId: item?.id || null,
-      title: item?.title || '未分配 agent',
+      title: item?.title || 'Unassigned agent',
       workspaceName: item?.workspaceName || '',
       workspaceId: item?.workspaceId || null,
       terminalId: item?.terminalId || null,
@@ -223,7 +223,7 @@ function computeSlots(entries: AgentEntry[]): MicroSlot[] {
     }
   }
 
-  // Orca-local pins (panel 「固定」): stable slot <-> agent correspondence that
+  // Orca-local pins (panel "Pin"): stable slot <-> agent correspondence that
   // survives activity reordering. Unpinned slots fill with the remaining
   // agents by recent activity. Stored in plugin storage, not the shared config.
   if (orcaPinnedSlots.some(Boolean)) {
@@ -379,7 +379,7 @@ function updateStatusBar(): void {
   const working = slots.filter((s) => s.phase === 'thinking' || s.phase === 'tool').length
   const doneUnread = slots.filter((s) => s.unread).length
   const tone = awaiting > 0 ? 'warning' : doneUnread > 0 ? 'success' : working > 0 ? 'accent' : 'neutral'
-  const text = awaiting > 0 ? `${awaiting} 待处理` : nativeConnected ? 'Codex Micro' : 'Micro 未连接'
+  const text = awaiting > 0 ? `${awaiting} awaiting` : nativeConnected ? 'Codex Micro' : 'Micro Disconnected'
   const sig = `${tone}|${text}|${nativeConnected}`
   if (sig === lastStatusBarSignature) return
   lastStatusBarSignature = sig
@@ -388,7 +388,7 @@ function updateStatusBar(): void {
       id: 'micro-status',
       text,
       tone,
-      tooltip: nativeDevice?.product || 'Codex Micro 硬件桥状态（点击打开面板）'
+      tooltip: nativeDevice?.product || 'Codex Micro hardware bridge status (click to open panel)'
     })
     .catch(() => {})
 }
@@ -1400,10 +1400,10 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       for (const bin of orcaCliCandidates()) {
         try {
           await execFileText(bin, ['plugin', 'open', 'local.codex-micro-orca', '--panel', 'codex-micro'])
-          return '已打开 Codex Micro 面板'
+          return 'Opened Codex Micro panel'
         } catch {}
       }
-      return '请从右侧栏打开 Codex Micro 面板'
+      return 'Please open the Codex Micro panel from the right sidebar'
     })
   )
   disposables.push(
@@ -1411,7 +1411,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       await refreshAgents()
       requestDeviceStatus()
       const awaiting = currentSlots.filter((s) => s.phase === 'awaiting').length
-      return `Codex Micro: ${nativeConnected ? '已连接' : '未连接'}，${awaiting} 个 agent 等待处理`
+      return `Codex Micro: ${nativeConnected ? 'Connected' : 'Disconnected'}, ${awaiting} agent${awaiting === 1 ? '' : 's'} awaiting attention`
     })
   )
 

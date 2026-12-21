@@ -7,20 +7,20 @@
   // Row 3: C1, C2, C3, C4
   // Row 4: Top/Bottom-left round dot, C5 (2u, or C5+C6 when splitMicKey), C7
   const CODEX_ROWS_1_TO_3 = [
-    { key: 'dial_press', kind: 'round', code: 'D', title: '旋钮按键 (D)' },
-    { key: 'agent_0', kind: 'agent', slot: 0, code: 'A1', title: '智能体按键 A1' },
-    { key: 'agent_1', kind: 'agent', slot: 1, code: 'A2', title: '智能体按键 A2' },
-    { key: 'stick_box', kind: 'stick', code: 'J', title: '摇杆 (JU / JD / JL / JR)' },
+    { key: 'dial_press', kind: 'round', code: 'D', title: 'Dial Button (D)' },
+    { key: 'agent_0', kind: 'agent', slot: 0, code: 'A1', title: 'Agent Key A1' },
+    { key: 'agent_1', kind: 'agent', slot: 1, code: 'A2', title: 'Agent Key A2' },
+    { key: 'stick_box', kind: 'stick', code: 'J', title: 'Joystick (JU / JD / JL / JR)' },
 
-    { key: 'agent_2', kind: 'agent', slot: 2, code: 'A3', title: '智能体按键 A3' },
-    { key: 'agent_3', kind: 'agent', slot: 3, code: 'A4', title: '智能体按键 A4' },
-    { key: 'agent_4', kind: 'agent', slot: 4, code: 'A5', title: '智能体按键 A5' },
-    { key: 'agent_5', kind: 'agent', slot: 5, code: 'A6', title: '智能体按键 A6' },
+    { key: 'agent_2', kind: 'agent', slot: 2, code: 'A3', title: 'Agent Key A3' },
+    { key: 'agent_3', kind: 'agent', slot: 3, code: 'A4', title: 'Agent Key A4' },
+    { key: 'agent_4', kind: 'agent', slot: 4, code: 'A5', title: 'Agent Key A5' },
+    { key: 'agent_5', kind: 'agent', slot: 5, code: 'A6', title: 'Agent Key A6' },
 
-    { key: 'cmd_1', kind: 'cmd', code: 'C1', glyph: '⚡', title: '命令键 C1' },
-    { key: 'cmd_2', kind: 'cmd', code: 'C2', glyph: '✓', title: '命令键 C2' },
-    { key: 'cmd_3', kind: 'cmd', code: 'C3', glyph: '✕', title: '命令键 C3' },
-    { key: 'cmd_4', kind: 'cmd', code: 'C4', glyph: '⇄', title: '命令键 C4' },
+    { key: 'cmd_1', kind: 'cmd', code: 'C1', glyph: '⚡', title: 'Command Key C1' },
+    { key: 'cmd_2', kind: 'cmd', code: 'C2', glyph: '✓', title: 'Command Key C2' },
+    { key: 'cmd_3', kind: 'cmd', code: 'C3', glyph: '✕', title: 'Command Key C3' },
+    { key: 'cmd_4', kind: 'cmd', code: 'C4', glyph: '⇄', title: 'Command Key C4' },
   ];
 
   const MADE90_KEYS = [
@@ -44,26 +44,26 @@
   ];
 
   const LOGICAL_ROLE_META = {
-    agent_0: { label: 'A1 · 智能体 1', badge: 'A1' },
-    agent_1: { label: 'A2 · 智能体 2', badge: 'A2' },
-    agent_2: { label: 'A3 · 智能体 3', badge: 'A3' },
-    agent_3: { label: 'A4 · 智能体 4', badge: 'A4' },
-    agent_4: { label: 'A5 · 智能体 5', badge: 'A5' },
-    agent_5: { label: 'A6 · 智能体 6', badge: 'A6' },
-    cmd_1: { label: 'C1 · 命令键 1 (⚡)', badge: 'C1' },
-    cmd_2: { label: 'C2 · 命令键 2 (✓)', badge: 'C2' },
-    cmd_3: { label: 'C3 · 命令键 3 (✕)', badge: 'C3' },
-    cmd_4: { label: 'C4 · 命令键 4 (⇄)', badge: 'C4' },
-    mic_wide: { label: 'C5 · 命令键 5 / 🎤', badge: 'C5' },
-    mic_left: { label: 'C5 · 麦克风左键', badge: 'C5' },
-    mic_right: { label: 'C6 · 命令键 6', badge: 'C6' },
-    cmd_agy: { label: 'C7 · 命令键 7 (AGY)', badge: 'C7' },
-    dial_press: { label: 'D · 旋钮按压', badge: 'D' },
-    stick_up: { label: 'JU · 摇杆上', badge: 'JU' },
-    stick_down: { label: 'JD · 摇杆下', badge: 'JD' },
-    stick_left: { label: 'JL · 摇杆左', badge: 'JL' },
-    stick_right: { label: 'JR · 摇杆右', badge: 'JR' },
-    top_left: { label: '功能圆键', badge: '圆键' },
+    agent_0: { label: 'A1 · Agent 1', badge: 'A1' },
+    agent_1: { label: 'A2 · Agent 2', badge: 'A2' },
+    agent_2: { label: 'A3 · Agent 3', badge: 'A3' },
+    agent_3: { label: 'A4 · Agent 4', badge: 'A4' },
+    agent_4: { label: 'A5 · Agent 5', badge: 'A5' },
+    agent_5: { label: 'A6 · Agent 6', badge: 'A6' },
+    cmd_1: { label: 'C1 · Command Key 1 (⚡)', badge: 'C1' },
+    cmd_2: { label: 'C2 · Command Key 2 (✓)', badge: 'C2' },
+    cmd_3: { label: 'C3 · Command Key 3 (✕)', badge: 'C3' },
+    cmd_4: { label: 'C4 · Command Key 4 (⇄)', badge: 'C4' },
+    mic_wide: { label: 'C5 · Command Key 5 / 🎤', badge: 'C5' },
+    mic_left: { label: 'C5 · Mic Left Key', badge: 'C5' },
+    mic_right: { label: 'C6 · Command Key 6', badge: 'C6' },
+    cmd_agy: { label: 'C7 · Command Key 7 (AGY)', badge: 'C7' },
+    dial_press: { label: 'D · Dial Press', badge: 'D' },
+    stick_up: { label: 'JU · Stick Up', badge: 'JU' },
+    stick_down: { label: 'JD · Stick Down', badge: 'JD' },
+    stick_left: { label: 'JL · Stick Left', badge: 'JL' },
+    stick_right: { label: 'JR · Stick Right', badge: 'JR' },
+    top_left: { label: 'Function Dot', badge: 'Dot' },
   };
 
   let appState = null;
@@ -96,17 +96,17 @@
 
   function actionShort(logicalKey) {
     const binding = appState?.config?.keyBindings?.[logicalKey];
-    if (!binding || binding.action === 'none') return '未绑定';
+    if (!binding || binding.action === 'none') return 'Unbound';
     if (binding.action === 'agent_slot') {
       const slot = appState?.slots?.[binding.slot ?? 0];
-      if (!slot?.conversationId) return '待分配';
+      if (!slot?.conversationId) return 'Empty';
       return slot.phaseLabel;
     }
     if (binding.action === 'custom_text') {
-      return (binding.text || '').trim() || '文本';
+      return (binding.text || '').trim() || 'Text';
     }
     if (binding.action === 'custom_shortcut') {
-      return (binding.shortcut || '').trim() || '热键';
+      return (binding.shortcut || '').trim() || 'Hotkey';
     }
     const item = appState?.actionCatalog?.find((a) => a.id === binding.action);
     return item ? item.short : binding.action;
@@ -120,8 +120,8 @@
   }
 
   function roleBadge(logicalKey) {
-    if (!logicalKey || logicalKey === 'none') return '未映';
-    if (logicalKey === 'mode_switch') return '切模式';
+    if (!logicalKey || logicalKey === 'none') return 'None';
+    if (logicalKey === 'mode_switch') return 'Mode';
     return LOGICAL_ROLE_META[logicalKey]?.badge || logicalKey;
   }
 
@@ -137,7 +137,7 @@
     const pct = appState?.battery;
     if (pct === null || pct === undefined) {
       icon.innerHTML = '';
-      txt.textContent = appState?.connected ? '读取中…' : '—';
+      txt.textContent = appState?.connected ? 'Reading…' : '—';
       return;
     }
     const fillW = Math.max(1, Math.round((Math.min(100, Math.max(0, pct)) / 100) * 16));
@@ -159,29 +159,29 @@
     if (appState?.connected) {
       const name = appState.device?.product || 'Codex Micro';
       const fw = appState.firmwareVersion ? ` · v${appState.firmwareVersion}` : '';
-      conn.textContent = `已连接 (${name}${fw})`;
+      conn.textContent = `Connected (${name}${fw})`;
       conn.className = 'status-text connected';
       if (appState.liveKeymapSynced) {
         const modeTxt = appState.codexModeActive === true
-          ? 'Codex 模式'
-          : (appState.codexModeActive === false ? '标准模式（按 Fn+Num 切换 Codex 模式）' : '已读取键盘矩阵');
-        sub.textContent = `已实时读取键盘键位 · ${modeTxt}`;
+          ? 'Codex Mode'
+          : (appState.codexModeActive === false ? 'Standard Mode (press Fn+Num for Codex Mode)' : 'Keymap read');
+        sub.textContent = `Live keymap synced · ${modeTxt}`;
       } else {
-        sub.textContent = '已连接设备（点击刷新可同步 MADE90 实时键位）';
+        sub.textContent = 'Device connected (click Refresh to sync MADE90 live keymap)';
       }
       if (appState.isHardwareOwner === false) {
         const holder = appState.hardwareOwner === 'codex' ? 'ChatGPT / Codex' : 'Orca';
-        sub.textContent += ` · 待机中（当前归 ${holder} 控制，切回 Antigravity 自动接管）`;
+        sub.textContent += ` · Standby (controlled by ${holder}; focus Antigravity to reclaim)`;
       } else if (appState.peerOnline || appState.codexOnline) {
         const others = [];
         if (appState.peerOnline) others.push('Orca');
         if (appState.codexOnline) others.push('ChatGPT');
-        sub.textContent += ` · 硬件归属：Antigravity（${others.join(' / ')} 待机）`;
+        sub.textContent += ` · Hardware owner: Antigravity (${others.join(' / ')} on standby)`;
       }
     } else {
-      conn.textContent = '未连接';
+      conn.textContent = 'Disconnected';
       conn.className = 'status-text';
-      sub.textContent = '等待设备连接（支持 MADE90 Codex 模式与 Codex Micro）';
+      sub.textContent = 'Waiting for device (supports MADE90 Codex Mode and Codex Micro)';
     }
 
     renderBattery();
@@ -189,11 +189,11 @@
     const perm = $('perm-badge');
     const permBtn = $('btn-privacy');
     if (appState?.inputMonitoring === 'granted') {
-      perm.textContent = '已授权';
+      perm.textContent = 'Granted';
       perm.className = 'perm-text granted';
       permBtn.hidden = true;
     } else {
-      perm.textContent = '未授权';
+      perm.textContent = 'Not Granted';
       perm.className = 'perm-text';
       permBtn.hidden = false;
     }
@@ -240,7 +240,7 @@
     $('ambient-mode-select').disabled = !ambientOn;
     $('ambient-mode-row').classList.toggle('is-disabled', !ambientOn);
     if ($('ambient-mode-title')) {
-      $('ambient-mode-title').textContent = isMade90View ? '大灯箱联动模式（MADE90）' : '氛围灯联动模式（Codex Micro）';
+      $('ambient-mode-title').textContent = isMade90View ? 'Lightbox Sync Mode (MADE90)' : 'Ambient LED Sync Mode (Codex Micro)';
     }
 
     $('mirror-a1-row').hidden = !isMade90View;
@@ -252,23 +252,23 @@
 
     const amb = appState?.ambientTarget;
     if (!ambientOn) {
-      $('ambient-target-hint').textContent = '已关闭大灯箱 / 氛围灯联动';
+      $('ambient-target-hint').textContent = 'Lightbox / ambient LED sync is off';
     } else if (amb) {
       const mirroredSlot = Number.isInteger(amb.mirroredToSlot) ? amb.mirroredToSlot : (amb.mirroredToA1 ? 0 : null);
-      const mirrorNote = mirroredSlot !== null ? ` · 已镜像到 A${mirroredSlot + 1} 大灯箱` : '';
-      $('ambient-target-hint').textContent = `当前大灯箱联动：${amb.label}（${amb.phaseLabel}）· ${amb.title}${mirrorNote}`;
+      const mirrorNote = mirroredSlot !== null ? ` · Mirrored to A${mirroredSlot + 1} lightbox` : '';
+      $('ambient-target-hint').textContent = `Active lightbox target: ${amb.label} (${amb.phaseLabel}) · ${amb.title}${mirrorNote}`;
     } else {
-      $('ambient-target-hint').textContent = '选择 1~6 号对话中谁来驱动键盘大灯箱 / 氛围灯';
+      $('ambient-target-hint').textContent = 'Choose which conversation (1–6) drives the lightbox / ambient LED';
     }
 
     if (!ambientOn) {
-      $('mirror-a1-hint').textContent = '请先开启上方状态联动';
+      $('mirror-a1-hint').textContent = 'Enable status sync above first';
     } else if (mirrorSlot < 0) {
-      $('mirror-a1-hint').textContent = '已关闭镜像，1~6 号键灯严格 1:1 对应';
+      $('mirror-a1-hint').textContent = 'Mirroring is off; keys A1–A6 map strictly 1:1 to their slots';
     } else if (ambientMode === `slot_${mirrorSlot}`) {
-      $('mirror-a1-hint').textContent = `已直接跟随 A${mirrorSlot + 1}，无需镜像`;
+      $('mirror-a1-hint').textContent = `Already following A${mirrorSlot + 1} directly; mirroring not needed`;
     } else {
-      $('mirror-a1-hint').textContent = `需与 HIVE 绑定槽位（A${mirrorSlot + 1}）一致，推荐 A6 不占 A1~A5 键灯`;
+      $('mirror-a1-hint').textContent = `Must match the slot bound in HIVE (A${mirrorSlot + 1}); A6 is recommended to keep A1–A5 LEDs free`;
     }
   }
 
@@ -291,8 +291,8 @@
         if (['stick_up', 'stick_down', 'stick_left', 'stick_right'].includes(selectedLogical)) {
           puck.classList.add('selected');
         }
-        puck.title = '摇杆 JU / JD / JL / JR（点击设置摇杆动作）';
-        puck.addEventListener('click', () => selectKey('stick_up', null, '摇杆 · JU（上）'));
+        puck.title = 'Joystick JU / JD / JL / JR (click to configure)';
+        puck.addEventListener('click', () => selectKey('stick_up', null, 'Joystick · JU (Up)'));
         stickBox.appendChild(puck);
         host.appendChild(stickBox);
         continue;
@@ -316,11 +316,11 @@
         }
         const mini = document.createElement('span');
         mini.className = 'key-mini';
-        mini.textContent = `${cell.code} · ${slot?.phaseLabel || '待分配'}`;
+        mini.textContent = `${cell.code} · ${slot?.phaseLabel || 'Empty'}`;
         btn.append(dot, mini);
         btn.title = slot?.conversationId
           ? `${cell.code}: ${slot.title} (${slot.phaseLabel})`
-          : `${cell.code}: 未分配`;
+          : `${cell.code}: Unassigned`;
       } else if (cell.kind === 'cmd') {
         const g = document.createElement('span');
         g.className = 'key-glyph';
@@ -355,13 +355,13 @@
     fnPuck.type = 'button';
     fnPuck.className = 'stick-puck';
     if (selectedLogical === 'top_left') fnPuck.classList.add('selected');
-    fnPuck.title = `层/功能点 · ${actionShort('top_left')}`;
-    fnPuck.addEventListener('click', () => selectKey('top_left', null, '功能圆点'));
+    fnPuck.title = `Layer / Function Dot · ${actionShort('top_left')}`;
+    fnPuck.addEventListener('click', () => selectKey('top_left', null, 'Function Dot'));
     dotCell.append(dots, fnPuck);
     host.appendChild(dotCell);
 
     if (appState?.config?.splitMicKey) {
-      for (const [k, code, title] of [['mic_left', 'C5', '命令键 C5'], ['mic_right', 'C6', '命令键 C6']]) {
+      for (const [k, code, title] of [['mic_left', 'C5', 'Command Key C5'], ['mic_right', 'C6', 'Command Key C6']]) {
         const m = document.createElement('button');
         m.type = 'button';
         m.className = 'keycap';
@@ -380,7 +380,7 @@
       if (isLivePressed('mic_wide')) m.classList.add('live-press');
       m.innerHTML = `<span class="key-glyph">🎤</span><span class="key-mini">C5 · ${actionShort('mic_wide')}</span>`;
       m.title = `C5 · ${actionShort('mic_wide')}`;
-      m.addEventListener('click', () => selectKey('mic_wide', null, '命令键 C5 (🎤)'));
+      m.addEventListener('click', () => selectKey('mic_wide', null, 'Command Key C5 (🎤)'));
       host.appendChild(m);
     }
 
@@ -391,7 +391,7 @@
     if (isLivePressed('cmd_agy')) c7Btn.classList.add('live-press');
     c7Btn.innerHTML = `<span class="key-glyph">❖</span><span class="key-mini">C7 · ${actionShort('cmd_agy')}</span>`;
     c7Btn.title = `C7 · ${actionShort('cmd_agy')}`;
-    c7Btn.addEventListener('click', () => selectKey('cmd_agy', null, '命令键 C7 (Antigravity)'));
+    c7Btn.addEventListener('click', () => selectKey('cmd_agy', null, 'Command Key C7 (Antigravity)'));
     host.appendChild(c7Btn);
   }
 
@@ -418,8 +418,8 @@
       key.type = 'button';
       key.disabled = true;
       key.className = 'dock-key';
-      key.title = `${label}（MADE90 驱动功能键，Codex 模式不映射）`;
-      key.innerHTML = '<span class="dock-key-led"></span><span>不可用</span>';
+      key.title = `${label} (MADE90 driver key, not mapped in Codex Mode)`;
+      key.innerHTML = '<span class="dock-key-led"></span><span>N/A</span>';
       item.append(cap, key);
       dockRow.appendChild(item);
     }
@@ -434,8 +434,8 @@
       knob.type = 'button';
       knob.disabled = true;
       knob.className = 'dock-knob disabled';
-      knob.title = 'OPTION I（氛围灯控制旋钮，Codex 模式不映射）';
-      knob.innerHTML = '<span>不可用</span>';
+      knob.title = 'OPTION I (ambient light control knob, not mapped in Codex Mode)';
+      knob.innerHTML = '<span>N/A</span>';
       item.append(cap, knob);
       dockRow.appendChild(item);
     }
@@ -456,7 +456,7 @@
       }
       knob.title = `OPTION II → Codex [${roleBadge(knobLogical)}] (${actionShort(knobLogical)})`;
       knob.innerHTML = `<strong>${roleBadge(knobLogical)}</strong><span class="knob-sub">${actionShort(knobLogical)}</span>`;
-      knob.addEventListener('click', () => selectKey(knobLogical, 'knob', 'MADE90 右上旋钮 (OPTION II)'));
+      knob.addEventListener('click', () => selectKey(knobLogical, 'knob', 'MADE90 Top-Right Knob (OPTION II)'));
       item.append(cap, knob);
       dockRow.appendChild(item);
     }
@@ -481,10 +481,10 @@
         btn.innerHTML = `
           <div class="m90-top">
             <span class="m90-num-dot">••</span>
-            <span class="m90-codex-pill">切模式</span>
+            <span class="m90-codex-pill">Mode</span>
           </div>
           <span class="m90-action">Fn+Num</span>`;
-        btn.title = 'Fn + Num Lock 切换标准模式 / Codex 模式（硬件固定，不映射功能）';
+        btn.title = 'Fn + Num Lock toggles Standard / Codex Mode (hardware fixed, not remappable)';
         grid.appendChild(btn);
         continue;
       }
@@ -523,8 +523,8 @@
 
       btn.append(topRow, act);
       const roleDesc = LOGICAL_ROLE_META[logical]?.label || logical;
-      btn.title = `实体键 [${item.cap}] ↔ Codex [${roleDesc}] → AGY 动作：${actionShort(logical)}`;
-      btn.addEventListener('click', () => selectKey(logical, item.phys, `MADE90 小键盘 [${item.cap}]`));
+      btn.title = `Physical [${item.cap}] ↔ Codex [${roleDesc}] → AGY Action: ${actionShort(logical)}`;
+      btn.addEventListener('click', () => selectKey(logical, item.phys, `MADE90 Numpad [${item.cap}]`));
       grid.appendChild(btn);
     }
 
@@ -546,7 +546,7 @@
     const banner = $('raw-learn-banner');
     if (ev && !ev.logicalKey && (Date.now() - ev.at) < 15000 && selectedLogical) {
       banner.hidden = false;
-      $('raw-learn-text').textContent = `检测到硬件键值 "${ev.rawKey}" 尚未映射`;
+      $('raw-learn-text').textContent = `Detected unmapped hardware key "${ev.rawKey}"`;
     } else {
       banner.hidden = true;
     }
@@ -574,7 +574,7 @@
         const idx = Number(selectedLogical.slice(6));
         const opt = document.createElement('option');
         opt.value = 'agent_slot';
-        opt.textContent = `智能体槽位 A${idx + 1}`;
+        opt.textContent = `Agent Slot A${idx + 1}`;
         actionSelect.appendChild(opt);
       }
       for (const item of appState?.actionCatalog || []) {
@@ -591,10 +591,10 @@
     syncBtn.hidden = !isMade90Phys;
     if (syncListen && syncListen.physicalKey === selectedPhysical) {
       const rem = Math.max(1, Math.ceil((syncListen.expiresAt - Date.now()) / 1000));
-      syncBtn.textContent = `请按实机键… (${rem}s)`;
+      syncBtn.textContent = `Press hardware key… (${rem}s)`;
       syncBtn.classList.add('listening');
     } else {
-      syncBtn.textContent = '按实机键同步';
+      syncBtn.textContent = 'Sync by Hardware Key';
       syncBtn.classList.remove('listening');
     }
 
@@ -646,7 +646,7 @@
         convSel.innerHTML = '';
         const emptyOpt = document.createElement('option');
         emptyOpt.value = '';
-        emptyOpt.textContent = agentMode === 'manual' ? '（未绑定 / 自动留空）' : '（当前自动排序 · 选择即切换为手动固定）';
+        emptyOpt.textContent = agentMode === 'manual' ? '(Unbound / leave empty)' : '(Auto-sorted · selecting switches to manual pin)';
         convSel.appendChild(emptyOpt);
 
         const seenIds = new Set();
@@ -660,7 +660,7 @@
         if (activeId && !seenIds.has(activeId)) {
           const fallbackOpt = document.createElement('option');
           fallbackOpt.value = activeId;
-          fallbackOpt.textContent = appState?.slots?.[slotIdx]?.title || `会话 ${activeId.slice(0, 6)}`;
+          fallbackOpt.textContent = appState?.slots?.[slotIdx]?.title || `Session ${activeId.slice(0, 6)}`;
           convSel.appendChild(fallbackOpt);
         }
         convSel.value = activeId;
@@ -671,8 +671,8 @@
       ? appState.slots[Number(selectedLogical.slice(6))]
       : null;
     $('insp-sub').textContent = slotMeta?.conversationId
-      ? `当前关联：${slotMeta.title} (${slotMeta.phaseLabel})`
-      : `对应 Codex Micro：${LOGICAL_ROLE_META[selectedLogical]?.label || selectedLogical}`;
+      ? `Assigned: ${slotMeta.title} (${slotMeta.phaseLabel})`
+      : `Codex Micro Role: ${LOGICAL_ROLE_META[selectedLogical]?.label || selectedLogical}`;
   }
 
   function renderDiagnostics() {
@@ -693,7 +693,7 @@
         <span class="slot-name" title="${s.title}">${s.title}</span>
         <span>${s.phaseLabel}</span>`;
       if (s.conversationId) {
-        div.title = `点击切换到对话：${s.title}`;
+        div.title = `Click to switch to conversation: ${s.title}`;
         div.addEventListener('click', () => {
           window.sidecar?.ui?.toggleConversation?.(s.conversationId);
         });
@@ -704,7 +704,7 @@
     const logs = appState?.rpcLogs || [];
     $('rpc-logs').textContent = logs.length
       ? logs.map((l) => `${new Date(l.at).toLocaleTimeString()} [${l.dir}] ${l.summary}`).join('\n')
-      : '暂无事件';
+      : 'No events yet';
   }
 
   async function processSyncListenIfReady() {
@@ -723,7 +723,7 @@
       else return;
     }
     if (!target) {
-      $('diag-hint').textContent = `收到未内置键值 "${ev.rawKey}"：请先选择它对应的 Codex 角色后点横幅绑定`;
+      $('diag-hint').textContent = `Received unmapped key "${ev.rawKey}": select its Codex role first, then click the bind banner`;
       syncListen = null;
       return;
     }
@@ -732,7 +732,7 @@
     syncListen = null;
     selectedLogical = target;
     appState = await api('/api/binding', 'POST', { physicalKey: phys, logicalTarget: target });
-    $('diag-hint').textContent = `已同步：${selectedTitle || phys} → ${roleBadge(target)}`;
+    $('diag-hint').textContent = `Synced: ${selectedTitle || phys} → ${roleBadge(target)}`;
   }
 
   function renderAll() {
@@ -765,13 +765,13 @@
       const auxMode = appState?.config?.slotSwitchAuxMode || 'keep';
       if (auxMode === 'focus_only') {
         $('diag-hint').textContent = slot
-          ? `已切换焦点到 ${slot.label}：${slot.title}（未打开侧栏）`
-          : `已切换焦点：${sw.conversationId.slice(0, 8)}（未打开侧栏）`;
+          ? `Switched focus to ${slot.label}: ${slot.title} (sidebar kept closed)`
+          : `Switched focus: ${sw.conversationId.slice(0, 8)} (sidebar kept closed)`;
         return;
       }
       $('diag-hint').textContent = slot
-        ? `已切换到 ${slot.label}：${slot.title}`
-        : `已切换对话：${sw.conversationId.slice(0, 8)}`;
+        ? `Switched to ${slot.label}: ${slot.title}`
+        : `Switched conversation: ${sw.conversationId.slice(0, 8)}`;
       if (!sw.handledByCdp) {
         window.sidecar?.ui?.toggleConversation?.(sw.conversationId);
       }
@@ -797,7 +797,7 @@
       appState = await api('/api/config', 'POST', patch);
       renderAll();
     } catch (err) {
-      $('diag-hint').textContent = `请求失败: ${err.message}`;
+      $('diag-hint').textContent = `Request failed: ${err.message}`;
     }
   }
 
@@ -820,7 +820,7 @@
       appState = await api('/api/binding', 'POST', payload);
       renderAll();
     } catch (err) {
-      $('diag-hint').textContent = `请求失败: ${err.message}`;
+      $('diag-hint').textContent = `Request failed: ${err.message}`;
     }
   }
 
@@ -829,12 +829,12 @@
       appState = await api('/api/refresh', 'POST', {});
       renderAll();
     } catch (err) {
-      $('diag-hint').textContent = `刷新失败: ${err.message}`;
+      $('diag-hint').textContent = `Refresh failed: ${err.message}`;
     }
   });
   $('btn-privacy').addEventListener('click', () => {
     api('/api/open-privacy', 'POST', {}).catch((err) => {
-      $('diag-hint').textContent = `请求失败: ${err.message}`;
+      $('diag-hint').textContent = `Request failed: ${err.message}`;
     });
   });
   $('brightness-slider').addEventListener('pointerdown', () => { isDraggingBrightness = true; });
@@ -876,25 +876,25 @@
     const hint = $('update-status-hint');
     const link = $('update-release-link');
     if (btn) btn.disabled = true;
-    if (hint) hint.textContent = '正在检查更新…';
+    if (hint) hint.textContent = 'Checking for updates…';
     if (link) link.hidden = true;
     try {
       const res = await api('/api/update/check', 'GET');
       if (res?.ok) {
         if (res.hasUpdate) {
-          if (hint) hint.textContent = `发现新版本 v${res.latestVersion}（当前 v${res.currentVersion}）`;
+          if (hint) hint.textContent = `Update available: v${res.latestVersion} (current: v${res.currentVersion})`;
           if (link && res.releaseUrl) {
             link.href = res.releaseUrl;
             link.hidden = false;
           }
         } else {
-          if (hint) hint.textContent = `已是最新版本（v${res.currentVersion}）`;
+          if (hint) hint.textContent = `Up to date (v${res.currentVersion})`;
         }
       } else {
-        if (hint) hint.textContent = `检查失败：${res?.error || '网络异常'}`;
+        if (hint) hint.textContent = `Check failed: ${res?.error || 'Network error'}`;
       }
     } catch (err) {
-      if (hint) hint.textContent = `检查失败：${err?.message || '网络异常'}`;
+      if (hint) hint.textContent = `Check failed: ${err?.message || 'Network error'}`;
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -906,7 +906,7 @@
       appState = await api('/api/reset-layout', 'POST', {});
       renderAll();
     } catch (err) {
-      $('diag-hint').textContent = `重置失败: ${err.message}`;
+      $('diag-hint').textContent = `Reset failed: ${err.message}`;
     }
   });
 
@@ -930,7 +930,7 @@
       appState = await api('/api/binding', 'POST', { physicalKey: selectedPhysical, logicalTarget: target });
       renderAll();
     } catch (err) {
-      $('diag-hint').textContent = `修改失败: ${err.message}`;
+      $('diag-hint').textContent = `Update failed: ${err.message}`;
     }
   });
   $('insp-slot-conv').addEventListener('change', (e) => {
@@ -966,7 +966,7 @@
   $('btn-test-action').addEventListener('click', () => {
     if (selectedLogical) {
       api('/api/simulate-key', 'POST', { logicalKey: selectedLogical }).catch((err) => {
-        $('diag-hint').textContent = `测试动作失败: ${err.message}`;
+        $('diag-hint').textContent = `Test action failed: ${err.message}`;
       });
     }
   });
@@ -974,13 +974,13 @@
   $('btn-test-led').addEventListener('click', async () => {
     try {
       const res = await api('/api/test-led', 'POST', {});
-      $('diag-hint').textContent = res.ok ? '已下发 A1~A6 彩虹与氛围灯测试（约 3 秒恢复）' : '未连接设备';
+      $('diag-hint').textContent = res.ok ? 'Sent A1–A6 rainbow & ambient LED test (restores in ~3s)' : 'No device connected';
       if (res.state) {
         appState = res.state;
         renderAll();
       }
     } catch (err) {
-      $('diag-hint').textContent = `灯效测试失败: ${err.message}`;
+      $('diag-hint').textContent = `LED test failed: ${err.message}`;
     }
   });
 
@@ -991,7 +991,7 @@
       appState = await api('/api/binding', 'POST', { rawKeyAlias: ev.rawKey, logicalTarget: selectedLogical });
       renderAll();
     } catch (err) {
-      $('diag-hint').textContent = `绑定失败: ${err.message}`;
+      $('diag-hint').textContent = `Bind failed: ${err.message}`;
     }
   });
 
