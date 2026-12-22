@@ -2,7 +2,7 @@
 // @author zhongzhaorui
 process.env.MICRO_ORCA_NO_HARDWARE = '1'
 
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
@@ -10,6 +10,7 @@ import { DEFAULT_MADE90_MAP, loadConfig, patchConfig, saveConfig } from './confi
 import { parseShortcutString } from './actions.mjs'
 import { cli, describeBotWork } from './bots'
 import { createOwnerCoordinator } from './owner.mjs'
+import { openSettingsTab } from './settings-tab'
 import * as main from './worker'
 
 const RESULTS = {
@@ -212,6 +213,45 @@ test('bot tasks pick one color and spell out the counts', () => {
   assert.equal(describeBotWork({ needs_you: 1, planned: 2 }, '').tasks, '1 needs you, 2 planned')
 })
 
+test('the settings command opens one placeholder file in the tab, and says why when it cannot', async () => {
+  const realRun = cli.run
+  const tmp = mkdtempSync('/tmp/micro-orca-tab-')
+  const file = join(tmp, 'Codex Micro', 'Codex Micro Settings')
+  const calls: string[][] = []
+  try {
+    writeFileSync(join(tmp, 'config.json'), '{"brightness":45}')
+    cli.run = async (args: string[]) => void calls.push(args)
+    assert.equal(await openSettingsTab(tmp), 'Opened Codex Micro settings')
+    writeFileSync(file, 'kept')
+    await openSettingsTab(tmp)
+    const open = ['plugin', 'open', 'local.codex-micro-orca', '--editor', file]
+    assert.deepEqual(calls, [open, open])
+    assert.equal(readFileSync(file, 'utf8'), 'kept')
+    assert.equal(readFileSync(join(tmp, 'config.json'), 'utf8'), '{"brightness":45}')
+
+    // A GitHub install has another key.
+    cli.run = async (args: string[]) => {
+      if (args[2].startsWith('local.')) throw new Error('not installed')
+    }
+    assert.equal(await openSettingsTab(tmp), 'Opened Codex Micro settings')
+
+    cli.run = async () => {
+      throw new Error('Orca has no window')
+    }
+    assert.match(await openSettingsTab(tmp), /Could not open.*no window/)
+
+    // The manifests must claim the exact file name the worker opens.
+    for (const path of ['../orca-plugin.json', '../../../orca-plugin.json']) {
+      const { contributes } = JSON.parse(readFileSync(new URL(path, import.meta.url) as any, 'utf8'))
+      assert.deepEqual(contributes.customEditors[0].filenames, ['Codex Micro Settings'])
+      assert.equal(contributes.panels, undefined)
+    }
+  } finally {
+    cli.run = realRun
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
 test('patchConfig preserves concurrent disk writes and loadConfig defaults without AGY', () => {
   const tmp = mkdtempSync('/tmp/micro-orca-cfg-')
   try {
@@ -244,7 +284,6 @@ test('owner coordinator preserves sticky ownership and recovers on dead peer', a
 
     const state = JSON.parse(readFileSync(ownerPath, 'utf8'))
     state.peers.agy = { pid: peer.pid, startedAt: Date.now() }
-    const { writeFileSync } = await import('node:fs')
     writeFileSync(ownerPath, JSON.stringify(state, null, 2))
 
     // Sticky across third-party apps

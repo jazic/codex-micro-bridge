@@ -11,12 +11,15 @@
   "pluginApi": 1,
   "main": "packages/orca/src/worker.ts",
   "contributes": {
-    "panels": [
+    "customEditors": [
       {
         "id": "codex-micro",
         "title": "Codex Micro",
-        "icon": "blocks",
-        "entry": "packages/orca/panels/index.html"
+        "filenames": [
+          "Codex Micro Settings"
+        ],
+        "entry": "packages/orca/panels/index.html",
+        "frame": "isolated"
       }
     ],
     "events": [
@@ -30,7 +33,7 @@
     "commands": [
       {
         "id": "micro.openPanel",
-        "title": "Codex Micro: Open Panel"
+        "title": "Codex Micro: Open Settings"
       },
       {
         "id": "micro.refresh",
@@ -43,7 +46,7 @@
         "text": "Codex Micro",
         "icon": "activity",
         "tone": "neutral",
-        "tooltip": "Codex Micro hardware bridge status (click to open panel)",
+        "tooltip": "Codex Micro hardware bridge status (click to open settings)",
         "command": "micro.openPanel"
       }
     ]

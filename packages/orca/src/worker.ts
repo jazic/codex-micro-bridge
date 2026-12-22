@@ -26,6 +26,7 @@ import {
   mergeConfig,
   patchConfig
 } from './config.mjs'
+import { openSettingsTab } from './settings-tab'
 import { createOwnerCoordinator, type OwnerCoordinator } from './owner.mjs'
 import {
   buildRgbCfgRequest,
@@ -438,7 +439,7 @@ function updateStatusBar(): void {
       id: 'micro-status',
       text,
       tone,
-      tooltip: nativeDevice?.product || 'Codex Micro hardware bridge status (click to open panel)'
+      tooltip: nativeDevice?.product || 'Codex Micro hardware bridge status (click to open settings)'
     })
     .catch(() => {})
 }
@@ -1555,13 +1556,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   disposables.push(
     orca.commands.register('micro.openPanel', async () => {
       void refreshAgents()
-      for (const bin of orcaCliCandidates()) {
-        try {
-          await execFileText(bin, ['plugin', 'open', 'local.codex-micro-orca', '--panel', 'codex-micro'])
-          return 'Opened Codex Micro panel'
-        } catch {}
-      }
-      return 'Please open the Codex Micro panel from the right sidebar'
+      return openSettingsTab()
     })
   )
   disposables.push(

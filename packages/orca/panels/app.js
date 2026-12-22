@@ -1050,6 +1050,9 @@
     }
   });
 
+  // The tab's file is only a placeholder; asking for it tells Orca the editor is ready.
+  void window.orca?.document?.get();
+
   if (window.orca?.plugin?.on) {
     window.orca.plugin.on('micro.stateChanged', async (payload) => {
       const next = payload?.state;
