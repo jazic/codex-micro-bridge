@@ -407,6 +407,7 @@ function snapshotState(): MicroState {
       autoDimMinutes: config.autoDimMinutes,
       dimOnScreenLock: Boolean(config.dimOnScreenLock),
       singlePressFocus: Boolean(config.singlePressFocus),
+      layer2Only: Boolean(config.layer2Only),
       slashSubmitMode: config.slashSubmitMode,
       splitMicKey: Boolean(config.splitMicKey),
       made90PhysicalMap: JSON.parse(JSON.stringify(config.made90PhysicalMap || {})),
@@ -466,6 +467,28 @@ function getEffectiveHiveMirrorSlot(): number {
   return config.mirrorAmbientToA1 === false ? -1 : 0
 }
 
+const ORCA_LAYER = 2
+
+function layerMode(): boolean {
+  return Boolean(config.layer2Only) && nativeDevice?.deviceKind !== 'made90'
+}
+
+// In layer mode the layer decides between ChatGPT and Orca, whichever window was in front last.
+// An unknown layer counts as not ours.
+function ownsDevice(): boolean {
+  const owner = !ownerCoord || ownerCoord.isOwner()
+  if (!layerMode()) return owner
+  return hardwareLayer === ORCA_LAYER && (owner || ownerCoord?.getStatus().hardwareOwner === 'codex')
+}
+
+function setCodexMicroLayer(layer: number | null): void {
+  if (nativeDevice?.deviceKind === 'made90' || layer === hardwareLayer) return
+  micKey.reset('layer change')
+  hardwareLayer = layer
+  log(`hardware layer ${layer ?? 'unknown'}`)
+  if (layerMode()) syncHardwareLeds(true)
+}
+
 function syncHardwareLeds(force = false): void {
   const slots = currentSlots
   const isLockedOff = Boolean(config.dimOnScreenLock && screenLocked)
@@ -498,7 +521,7 @@ function syncHardwareLeds(force = false): void {
     fi: focusedSlotIndex
   })
   if (!force && sig === lastLedSignature) return
-  if (ownerCoord && !ownerCoord.isOwner()) {
+  if (!ownsDevice()) {
     lastLedSignature = ''
     return
   }
@@ -808,6 +831,7 @@ function handleHardwareMessage(msg: any): void {
     micKey.reset('device connected')
     nativeConnected = true
     nativeDevice = msg.device || null
+    hardwareLayer = null
     inputMonitoring = msg.inputMonitoring ?? inputMonitoring
     pushLog('SYS', `Connected: ${nativeDevice?.product || 'Codex Micro'}`)
     log(`Connected: ${nativeDevice?.product || 'Codex Micro'}`)
@@ -883,8 +907,6 @@ function handleHardwareMessage(msg: any): void {
     const isEcho = json.result && json.result.ok === 1 && !json.method
     if (isEcho) return
     pushLog('RX', json)
-    // The Codex Micro announces every layer change.
-    if (json.method === 'kb.pl') micKey.reset('layer change')
     const parsed = parseDeviceRpcMessage(json, config.rawKeyAliases, config.splitMicKey)
     if (!parsed) return
     if (parsed.kind === 'key_up') {
@@ -895,11 +917,19 @@ function handleHardwareMessage(msg: any): void {
       if (parsed.battery !== null && parsed.battery !== undefined) batteryPct = parsed.battery
       isCharging = Boolean(parsed.isCharging)
       if (parsed.firmwareVersion) firmwareVersion = parsed.firmwareVersion
+      if (parsed.layerIndex !== null) setCodexMicroLayer(parsed.layerIndex)
+      postState()
+      return
+    }
+    if (parsed.kind === 'layer_changed') {
+      setCodexMicroLayer(parsed.layerIndex)
+      // device.status is the documented layer number, so let it confirm the announcement.
+      requestDeviceStatus()
       postState()
       return
     }
     if (parsed.kind === 'dial_rotate') {
-      if (ownerCoord && !ownerCoord.isOwner()) return
+      if (!ownsDevice()) return
       markActivity()
       lastKeyEvent = { logicalKey: parsed.logicalKey || null, rawKey: parsed.rawKey, at: Date.now() }
       const res = executor.executeDialRotate(parsed.delta, config, { focusedSlotIndex })
@@ -912,7 +942,11 @@ function handleHardwareMessage(msg: any): void {
       return
     }
     if (parsed.kind === 'key_press' || parsed.kind === 'stick_dir') {
-      if (ownerCoord && !ownerCoord.isOwner()) return
+      if (!ownsDevice()) {
+        // A push that began on another layer must not act when the layer changes under it.
+        if (parsed.kind === 'stick_dir' && layerMode()) isNewStickPush(parsed)
+        return
+      }
       markActivity()
       // Holding the stick keeps scrolling; every other action runs once per push.
       if (parsed.kind === 'stick_dir' && !isNewStickPush(parsed)) {
@@ -1146,6 +1180,7 @@ function startNativeBridge(): void {
 export function bridgeExited(code: number): void {
   micKey.reset('helper exit')
   nativeConnected = false
+  hardwareLayer = null
   bridgeProc = null
   postState()
   updateStatusBar()
@@ -1363,7 +1398,7 @@ function scheduleRefresh(): void {
 
 function testLed(): MicroState {
   markActivity()
-  if (nativeConnected) {
+  if (nativeConnected && (!layerMode() || ownsDevice())) {
     const pal = paletteForPreset(config.ledSaturation)
     const testColors = [pal.thinking.colorInt, pal.tool.colorInt, pal.done.colorInt, pal.awaiting.colorInt, pal.error.colorInt, pal.idle.colorInt]
     sendRpc({
@@ -1625,6 +1660,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 
   const poll: any = setInterval(() => {
     void refreshAgents()
+    if (layerMode() && hardwareLayer === null) requestDeviceStatus()
   }, 5000)
   poll.unref?.()
   timers.push(poll)

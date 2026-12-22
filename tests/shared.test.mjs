@@ -2,6 +2,7 @@
 // @author zhongzhaorui
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +14,7 @@ import * as agyConfig from '../packages/agy/sidecars/codex_micro/config.mjs';
 import { ActionExecutor as OrcaActionExecutor, parseShortcutString } from '../packages/orca/src/actions.mjs';
 import { ActionExecutor as AgyActionExecutor } from '../packages/agy/sidecars/codex_micro/actions.mjs';
 import { createOwnerCoordinator, isPidAlive } from '../packages/shared/owner.mjs';
+import { planLayer2, readKeymap, writeKeymap } from '../scripts/layer2-keys.mjs';
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -154,6 +156,8 @@ test('protocol: LED palettes, ambient selection, RPC requests and parsing', () =
     protocol.parseDeviceRpcMessage({ id: 3, result: { ok: true } }),
     { kind: 'rpc_ok', id: 3, result: { ok: true } }
   );
+  assert.deepEqual(protocol.parseDeviceRpcMessage({ m: 'kb.pl', p: { p: 0, l: 2 } }), { kind: 'layer_changed', layerIndex: 2 });
+  assert.deepEqual(protocol.parseDeviceRpcMessage({ method: 'kb.pl' }), { kind: 'layer_changed', layerIndex: null });
   assert.equal(protocol.parseDeviceRpcMessage(null), null);
   assert.equal(protocol.parseDeviceRpcMessage({ method: 'unknown' }), null);
 });
@@ -653,4 +657,81 @@ test('protocol: mirrorTargetSlot=5 mirrors to A6 without touching A1 and smart_a
   assert.equal(agyConfig.mergeConfig({ mirrorAmbientToA1: false }).hiveMirrorSlot, -1);
   assert.equal(agyConfig.mergeConfig({ hiveMirrorSlot: 5 }).mirrorAmbientToA1, true);
   assert.equal(agyConfig.mergeConfig({ hiveMirrorSlot: -1 }).mirrorAmbientToA1, false);
+});
+
+function sampleKeymap() {
+  const oai = (...names) => names.map((n) => `KV_OAI_${n}`);
+  const blank = (id, linkedAppId = null) => ({
+    id,
+    name: 'Layer',
+    layout: {
+      keymap: [2, 4, 4, 3].map((n) => Array(n).fill('KC_NONE')),
+      encoders: [['KC_NONE', 'KC_UP', 'KC_NONE']],
+      joystick: { type: 'RADIAL', sectors: [{ k: 'KI_X', a1: 0.1875, a2: 0.3125 }] },
+    },
+    lights: { backlight: { effect: 'rainbow', brightness: 0.37 } },
+    linkedAppId,
+  });
+  const codex = {
+    keymap: [oai('AG00', 'AG01'), oai('AG02', 'AG03', 'AG04', 'AG05'), oai('ACT06', 'ACT07', 'ACT08', 'ACT09'), oai('ACT10', 'ACT11', 'ACT12')],
+    encoders: [oai('ENC_CC', 'ENC_CW', 'ENC_CLK')],
+    joystick: { type: 'VENDOR', sectors: [] },
+  };
+  // Padding pushes the file over one write chunk, like the real one.
+  return { activeProfileId: 0, profiles: [{ id: 0, name: 'P', layers: [{ ...blank(0, 0), layout: codex }, blank(2, 1), blank(3)] }], macros: ['x'.repeat(3000)] };
+}
+
+test('layer2-keys: copies only keys, dial and joystick to layer 2', () => {
+  const before = sampleKeymap();
+  const { data, changes } = planLayer2(Buffer.from(JSON.stringify(before)));
+  const expected = sampleKeymap();
+  expected.profiles[0].layers[1].layout = expected.profiles[0].layers[0].layout;
+  assert.deepEqual(JSON.parse(data), expected);
+  assert.equal(changes.length, 3);
+  assert.equal(planLayer2(data).changes.length, 0);
+
+  assert.throws(() => planLayer2(Buffer.from(JSON.stringify(before, null, 2))), /unchanged/);
+  before.profiles[0].layers[0].layout.keymap[0][0] = 'KC_A';
+  assert.throws(() => planLayer2(Buffer.from(JSON.stringify(before))), /Layer 1/);
+});
+
+test('layer2-keys: checks every read, writes in one message, and undo leaves no bytes over', async () => {
+  const old = Buffer.from(JSON.stringify(sampleKeymap()));
+  let stored = old;
+  let write = (next) => next;
+  let checksums = true;
+  const sent = [];
+  // Like firmware 0.7.0: a checksum only when asked for.
+  const call = async (method, params) => {
+    sent.push(method);
+    if (method === 'fs.list') {
+      return [{ name: 'keymap.json', size: stored.length, dir: false, ...(checksums && params?.checksum && { checksum: createHash('sha1').update(stored).digest('hex') }) }];
+    }
+    if (method === 'fs.readbin') return { data: stored.subarray(params.offset, params.offset + params.len).toString('base64') };
+    assert.equal(method, 'fs.write');
+    stored = write(Buffer.from(params.data));
+  };
+  const { data } = planLayer2(await readKeymap(call));
+  assert.ok(data.length > old.length);
+  await writeKeymap(call, data);
+  assert.deepEqual(stored, data);
+  assert.equal(sent.filter((m) => m === 'fs.write').length, 1);
+
+  // Undo: the old file is shorter. A device that keeps the tail of the longer one is caught.
+  write = (next) => Buffer.concat([next, stored.subarray(next.length)]);
+  await assert.rejects(writeKeymap(call, old), /does not hold/);
+  write = (next) => next;
+  await writeKeymap(call, old);
+  assert.deepEqual(stored, old);
+
+  // A lost answer is not a failed write; a refused write is, and the old file is still there.
+  write = (next) => { stored = next; throw new Error('no answer'); };
+  await writeKeymap(call, data);
+  write = () => { throw new Error('too long'); };
+  await assert.rejects(writeKeymap(call, old), /too long.*It holds/);
+  assert.deepEqual(stored, data);
+
+  await assert.rejects(writeKeymap(call, Buffer.from('{"name":"a/b"}')), /Nothing was written/);
+  checksums = false;
+  await assert.rejects(readKeymap(call), /no checksum/);
 });

@@ -8,6 +8,14 @@ Hardware bridge plugin for Orca supporting **Work Louder Codex Micro** and **Mel
 - **Bot Key Colors**: A bot key shows the bot's open tasks: orange = needs you, blue = in progress, dim white = waiting or planned, off = no open tasks, dim purple = tasks could not be read. A pulse means its Home chat is working. A key for one bot chat shows that chat's status, like a project thread. Tasks are read every 30 seconds, only for bots on a key.
 - **Settings Tab** (`panels/index.html` + `panels/app.js`): Click **Codex Micro** in the status bar, or run **Codex Micro: Open Settings**, to open it as a tab in Orca's main area. It displays the MADE90 SuperDock & 2u `+`/`Enter`/`0` keys (or Codex Micro 4×4 layout), pulses live hardware key presses, shows 6-slot LED states, and lets you focus, pin, and remap keys directly. Orca opens a custom editor only for a file, so the plugin keeps a placeholder at `~/.config/codex-micro-orca/Codex Micro/Codex Micro Settings`, and Orca lists that folder as a project named Codex Micro. Settings stay in `config.json`. It needs the Orca desktop app. `src/panel.tsx` is an unregistered native version, kept for its tests.
 
+## Layer 2 for Orca, Layer 1 for ChatGPT (Codex Micro only)
+
+Turn on **Use Layer 2 Only** in the settings tab (`layer2Only` in `config.json`, off by default). Orca then acts on keys and lights them on hardware layer 2 only. On any other layer, or while the layer is unknown, it sends no key actions and no LED frames. The MADE90 ignores this setting.
+
+- **Who switches layers**: the Work Louder input app, when each layer is linked to an app. It checks the front app once a second. The device then announces the new layer (`kb.pl`), and the plugin follows at once. `device.status` every 60 seconds corrects a missed announcement. Without the input app, the layer only changes by hand.
+- **Layer 2 needs the Codex keys**: a blank key sends nothing. `scripts/layer2-keys.mjs` copies the keys, dial and joystick of layer 1 to layer 2 and leaves everything else alone. It is a dry run unless you pass `--apply`; it then makes a backup, writes, reads back and compares, and prints the undo command. Quit the input app and ChatGPT and disable this plugin first. When the input app starts again, it loads the new keymap from the device.
+- **ChatGPT hears layer 2 too**: every program connected to the device gets every key, and the ChatGPT app does not check the layer. While it is running, it can act on keys you press for Orca, and it can change the lights.
+
 ## Dual-IDE Coexistence (Optional)
 
 - **Zero dependencies in Orca-only mode**: When Antigravity is not installed, the plugin only reads/writes `~/.config/codex-micro-orca/config.json` and `~/.config/codex-micro/owner.json`.

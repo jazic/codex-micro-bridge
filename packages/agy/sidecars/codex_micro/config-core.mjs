@@ -49,6 +49,7 @@ export function createConfigCore({
       slashSubmitMode: 'enter', // enter | space
       splitMicKey: false,
       singlePressFocus: false,
+      layer2Only: false, // Orca plugin, Codex Micro only: act and light keys on hardware layer 2 only
       slotSwitchAuxMode: 'keep', // keep | auto_close | focus_only
       ambientSync: true,
       ambientSyncMode: 'smart_all', // smart_all | focused | slot_0..slot_5
@@ -85,6 +86,7 @@ export function createConfigCore({
     if (['enter', 'space'].includes(raw.slashSubmitMode)) base.slashSubmitMode = raw.slashSubmitMode;
     if (typeof raw.splitMicKey === 'boolean') base.splitMicKey = raw.splitMicKey;
     if (typeof raw.singlePressFocus === 'boolean') base.singlePressFocus = raw.singlePressFocus;
+    if (typeof raw.layer2Only === 'boolean') base.layer2Only = raw.layer2Only;
     if (['keep', 'auto_close', 'focus_only'].includes(raw.slotSwitchAuxMode)) {
       base.slotSwitchAuxMode = raw.slotSwitchAuxMode;
     }

@@ -465,3 +465,99 @@ test('a held microphone key is released after the maximum time and after a helpe
   assert.deepEqual(sent, ['keystroke', 'release_key', 'release_key'])
   assert.ok(MAX_HOLD_MS >= 5 * 60 * 1000)
 })
+
+test('layer 2 only: acts and lights on layer 2, stays silent elsewhere, and never acts on a held key twice', async () => {
+  const worker = await mountWorker(main, { host: mockHost({ results: RESULTS }) })
+  const { bridge } = main
+  let sent: any[] = []
+  bridge.attach({ write: (line) => void sent.push(JSON.parse(line)) })
+  const rx = (json: any) => bridge.receive({ type: 'rpc_rx', json })
+  const layer = (l: number) => rx({ method: 'kb.pl', params: { p: 0, l } })
+  const press = (k: string, act = 1) => rx({ method: 'v.oai.hid', params: { k, act } })
+  const push = (d: number) => rx({ method: 'v.oai.rad', params: { a: 0, d } })
+  const connect = (deviceKind = 'codex_micro') => bridge.receive({ type: 'device_connected', device: { deviceKind } })
+  // What the worker sent since the last call: LED frames and scroll steps.
+  const take = () => {
+    const out = sent.map((c) => c.json?.method ?? c.cmd).filter((m) => m !== 'read_made90_keymap')
+    sent = []
+    return out
+  }
+  const FRAMES = ['v.oai.thstatus', 'v.oai.rgbcfg']
+  const save = (patch: any) => worker.request('micro.saveConfig', { patch })
+  try {
+    await worker.request('micro.getState')
+    const step = { action: 'scroll_up' }
+    await save({ dialMode: 'scroll', keyBindings: { cmd_1: step, stick_right: { action: 'slot_next' } } })
+
+    // Off by default: every layer works as before, and a layer change sends nothing extra.
+    connect()
+    assert.deepEqual(take(), FRAMES)
+    layer(1)
+    assert.deepEqual(take(), [])
+    press('ACT06')
+    assert.deepEqual(take(), ['scroll'])
+
+    // Unknown layer after a reconnect, then layers 1 and 3: nothing leaves the worker.
+    await save({ layer2Only: true })
+    connect()
+    for (const l of [null, 1, 3]) {
+      if (l) layer(l)
+      press('ACT06')
+      press('ENC_CW')
+      await worker.request('micro.testLed')
+      await worker.request('micro.saveConfig', { patch: { brightness: 50 + (l ?? 0) } })
+      assert.deepEqual(take(), [], `layer ${l}`)
+    }
+
+    // A key held on layer 1 does nothing when the layer changes; the next press works.
+    press('ACT06')
+    layer(2)
+    assert.deepEqual(take(), FRAMES)
+    press('ACT06', 0)
+    assert.deepEqual(take(), [])
+    press('ACT06')
+    assert.deepEqual(take(), ['scroll'])
+    // Held on layer 2 across the change back: acted once, the release is ignored.
+    layer(1)
+    press('ACT06', 0)
+    assert.deepEqual(take(), [])
+
+    // A held microphone key is let go when the layer changes, in the shape the device really sends.
+    await save({ keyBindings: { mic_wide: { action: 'custom_shortcut', shortcut: 'F18' } } })
+    layer(2)
+    press('ACT10')
+    take()
+    rx({ m: 'kb.pl', p: { p: 0, l: 1 } })
+    press('ACT10', 0)
+    assert.deepEqual(take(), ['release_key'])
+
+    // The same for a joystick push. slot_next moves the focus by one per push.
+    const focus = async () => ((await worker.request('micro.getState')) as any).focusedSlotIndex
+    const start = await focus()
+    push(1)
+    layer(2)
+    push(1)
+    assert.equal(await focus(), start)
+    push(0)
+    await new Promise((r) => setTimeout(r, 320))
+    push(1)
+    assert.equal(await focus(), start + 1)
+    push(0)
+
+    // device.status corrects a missed change; one without a layer changes nothing.
+    rx({ result: { battery: 90, layer_index: 1 } })
+    take()
+    rx({ result: { battery: 90 } })
+    press('ACT06')
+    assert.deepEqual(take(), [])
+
+    // The MADE90 has no such layers and ignores the setting.
+    connect('made90')
+    assert.deepEqual(take(), FRAMES)
+    press('ACT06')
+    assert.deepEqual(take(), ['scroll'])
+  } finally {
+    bridge.receive({ type: 'device_disconnected' })
+    await worker.deactivate()
+  }
+})

@@ -22,6 +22,7 @@ export interface MicroConfigView {
   autoDimMinutes: number
   dimOnScreenLock: boolean
   singlePressFocus: boolean
+  layer2Only: boolean
   slashSubmitMode: string
   splitMicKey: boolean
   made90PhysicalMap: Record<string, string>
@@ -128,6 +129,7 @@ export interface MicroConfigPatch {
   autoDimMinutes?: number
   dimOnScreenLock?: boolean
   singlePressFocus?: boolean
+  layer2Only?: boolean
   slashSubmitMode?: string
   splitMicKey?: boolean
   made90PhysicalMap?: Record<string, string>
