@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { ActionExecutor, parseShortcutString } from './actions.mjs'
+import { createMicKey } from './mic-key'
 import { describeBotWork, loadBots, loadBotWork, loadChatStates, openBotTarget, orcaCliCandidates, parseBotTarget, type BotWork } from './bots'
 import {
   ACTION_CATALOG,
@@ -741,6 +742,18 @@ function executeLogicalKey(logicalKey: string): any {
   })
 }
 
+const micKey = createMicKey(sendBridgeCommand, log)
+
+function pressMicKey(rawKey: string, logicalKey: string, hasRelease: boolean): any {
+  if (!micKey.press(rawKey, logicalKey)) return { executed: false, reason: 'same_press' }
+  const binding = config.keyBindings?.[logicalKey]
+  const shortcut = hasRelease && binding?.action === 'custom_shortcut' ? parseShortcutString(binding.shortcut) : null
+  if (!shortcut) return executeLogicalKey(logicalKey)
+  micKey.hold(logicalKey, shortcut)
+  focusApp()
+  return { executed: true, action: 'custom_shortcut', hold: true }
+}
+
 function mapMade90CodexCode(typeByte: number, code: number, splitMicKey: boolean): string | null {
   if (Number(typeByte) !== 0x84) return null
   const c = Number(code)
@@ -792,6 +805,7 @@ function handleHardwareMessage(msg: any): void {
     return
   }
   if (msg.type === 'device_connected') {
+    micKey.reset('device connected')
     nativeConnected = true
     nativeDevice = msg.device || null
     inputMonitoring = msg.inputMonitoring ?? inputMonitoring
@@ -812,6 +826,7 @@ function handleHardwareMessage(msg: any): void {
     return
   }
   if (msg.type === 'device_disconnected') {
+    micKey.reset('device disconnected')
     nativeConnected = false
     nativeDevice = null
     batteryPct = null
@@ -830,6 +845,7 @@ function handleHardwareMessage(msg: any): void {
   }
   if (msg.type === 'made90_keymap') {
     if (typeof msg.codexMode === 'boolean') codexModeActive = msg.codexMode
+    if (Number(msg.activeLayer) !== hardwareLayer) micKey.reset('layer change')
     if (Number.isFinite(Number(msg.activeLayer))) hardwareLayer = Number(msg.activeLayer)
     liveKeymapSynced = true
     const entries = msg.entries && typeof msg.entries === 'object' ? msg.entries : {}
@@ -867,8 +883,14 @@ function handleHardwareMessage(msg: any): void {
     const isEcho = json.result && json.result.ok === 1 && !json.method
     if (isEcho) return
     pushLog('RX', json)
+    // The Codex Micro announces every layer change.
+    if (json.method === 'kb.pl') micKey.reset('layer change')
     const parsed = parseDeviceRpcMessage(json, config.rawKeyAliases, config.splitMicKey)
     if (!parsed) return
+    if (parsed.kind === 'key_up') {
+      micKey.up(String(parsed.rawKey || ''))
+      return
+    }
     if (parsed.kind === 'device_status') {
       if (parsed.battery !== null && parsed.battery !== undefined) batteryPct = parsed.battery
       isCharging = Boolean(parsed.isCharging)
@@ -914,7 +936,10 @@ function handleHardwareMessage(msg: any): void {
         log(`learned raw key ${rawKey} -> ${learnTargetLogical}`)
         learnTargetLogical = null
       } else if (logicalKey) {
-        const res = executeLogicalKey(logicalKey)
+        const res =
+          parsed.kind === 'key_press' && logicalKey.startsWith('mic_')
+            ? pressMicKey(String(parsed.rawKey || ''), logicalKey, parsed.act === 1)
+            : executeLogicalKey(logicalKey)
         log(`key ${parsed.rawKey} -> ${logicalKey}: ${JSON.stringify(res)}${parsed.kind === 'stick_dir' ? ` distance=${parsed.distance}` : ''}`)
       }
       postState()
@@ -1098,6 +1123,7 @@ function startNativeBridge(): void {
     log(`Failed to spawn HID bridge: ${(e as Error)?.message || e}`)
     return
   }
+  micKey.helperStarted()
   bridgeProc.stdout.on('data', (chunk: Buffer) => {
     bridgeLineBuf += chunk.toString('utf8')
     let nl: number
@@ -1114,17 +1140,20 @@ function startNativeBridge(): void {
     const s = chunk.toString('utf8').trim()
     if (s) log(`HID bridge: ${s.slice(0, 300)}`)
   })
-  bridgeProc.on('exit', (code: number) => {
-    nativeConnected = false
-    bridgeProc = null
-    postState()
-    updateStatusBar()
-    if (stopped) return
-    log(`HID helper exited (${code}), restarting in 2.5s`)
-    clearTimeout(bridgeRestartTimer)
-    bridgeRestartTimer = setTimeout(startNativeBridge, 2500)
-    bridgeRestartTimer.unref?.()
-  })
+  bridgeProc.on('exit', bridgeExited)
+}
+
+export function bridgeExited(code: number): void {
+  micKey.reset('helper exit')
+  nativeConnected = false
+  bridgeProc = null
+  postState()
+  updateStatusBar()
+  if (stopped) return
+  log(`HID helper exited (${code}), restarting in 2.5s`)
+  clearTimeout(bridgeRestartTimer)
+  bridgeRestartTimer = setTimeout(startNativeBridge, 2500)
+  bridgeRestartTimer.unref?.()
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
@@ -1358,6 +1387,7 @@ function testLed(): MicroState {
 }
 
 function applyConfigPatch(patch: MicroConfigPatch): MicroState {
+  if (patch.keyBindings || patch.rawKeyAliases || patch.splitMicKey !== undefined) micKey.reset('settings change')
   if (noHardware) {
     const keyBindings = { ...(config.keyBindings || {}), ...(patch.keyBindings || {}) }
     for (const [k, v] of Object.entries(patch.keyBindings || {})) {
@@ -1379,6 +1409,14 @@ function applyConfigPatch(patch: MicroConfigPatch): MicroState {
   return postState(true)
 }
 
+export function ownershipChanged(isOwn: boolean): void {
+  lastLedSignature = ''
+  if (isOwn) syncHardwareLeds(true)
+  else micKey.reset('hardware handed over')
+  postState(true)
+  updateStatusBar()
+}
+
 export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   api = orca
   stopped = false
@@ -1388,12 +1426,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   ownerCoord = createOwnerCoordinator({
     selfId: 'orca',
     enabled: !noHardware,
-    onOwnershipChange: (isOwn) => {
-      lastLedSignature = ''
-      if (isOwn) syncHardwareLeds(true)
-      postState(true)
-      updateStatusBar()
-    }
+    onOwnershipChange: ownershipChanged
   })
   ownerCoord.register()
   botsLoadedAt = 0
@@ -1515,6 +1548,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 
   disposables.push(
     orca.panels.handle('micro.resetLayout', async () => {
+      micKey.reset('settings change')
       const resetPatch = {
         keyBindings: JSON.parse(JSON.stringify(DEFAULT_KEY_BINDINGS)),
         made90PhysicalMap: JSON.parse(JSON.stringify(DEFAULT_MADE90_MAP)),
@@ -1605,8 +1639,17 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   log(`Codex Micro worker ready (hardware ${noHardware ? 'disabled' : 'enabled'}, ${currentSlots.filter((s) => s.agentId).length} agents)`)
 }
 
+/** Lets tests play the HID bridge: feed it messages and read what the worker sends back. */
+export const bridge = {
+  receive: handleHardwareMessage,
+  attach: (stdin: { write(line: string): void }) => {
+    bridgeProc = { stdin }
+  }
+}
+
 export function deactivate(): void {
   stopped = true
+  micKey.reset('plugin stopped')
   ownerCoord?.unregister()
   ownerCoord = null
   for (const t of timers) clearInterval(t)

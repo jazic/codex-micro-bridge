@@ -55,6 +55,17 @@ static NSString *PhysicalKeyForMatrixIndex(uint8_t idx) {
   }
 }
 
+static void PostKey(CGKeyCode keyCode, CGEventFlags flags, bool down) {
+  CGEventSourceRef src = CGEventSourceCreate(kCGEventSourceStateHIDSystemState);
+  CGEventRef ev = CGEventCreateKeyboardEvent(src, keyCode, down);
+  if (ev) {
+    CGEventSetFlags(ev, flags);
+    CGEventPost(kCGHIDEventTap, ev);
+    CFRelease(ev);
+  }
+  if (src) CFRelease(src);
+}
+
 @interface CodexMicroBridge : NSObject
 @property(nonatomic, assign) IOHIDManagerRef manager;
 @property(nonatomic, assign) IOHIDManagerRef configManager;
@@ -77,6 +88,9 @@ static NSString *PhysicalKeyForMatrixIndex(uint8_t idx) {
 @property(nonatomic, assign) BOOL probeMode;
 @property(nonatomic, assign) BOOL probeKeymapMode;
 @property(nonatomic, assign) BOOL shouldStop;
+@property(nonatomic, assign) BOOL keyHeld;
+@property(nonatomic, assign) CGKeyCode heldKeyCode;
+@property(nonatomic, assign) CGEventFlags heldKeyFlags;
 @property(nonatomic, strong) dispatch_queue_t hidQueue;
 @property(nonatomic, copy) NSString *frontmostApp;
 @property(nonatomic, copy) NSString *frontmostBundleId;
@@ -333,6 +347,12 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
     @"device" : [self.deviceInfo copy],
     @"inputMonitoring" : InputMonitoringStatusString(),
   });
+}
+
+- (void)releaseHeldKey {
+  if (!self.keyHeld) return;
+  self.keyHeld = NO;
+  PostKey(self.heldKeyCode, self.heldKeyFlags, false);
 }
 
 - (void)detachDevice:(IOHIDDeviceRef)device {
@@ -848,7 +868,7 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
     return;
   }
 
-  if ([action isEqualToString:@"keystroke"]) {
+  if ([action isEqualToString:@"keystroke"] || [action isEqualToString:@"release_key"]) {
     NSNumber *keyCodeNum = cmd[@"keyCode"];
     if (![keyCodeNum isKindOfClass:[NSNumber class]]) {
       return;
@@ -872,6 +892,24 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
       } else if ([f isEqualToString:@"fn"]) {
         cgFlags |= kCGEventFlagMaskSecondaryFn;
       }
+    }
+
+    if ([action isEqualToString:@"release_key"]) {
+      dispatch_async(dispatch_get_main_queue(), ^{
+        PostKey(keyCode, cgFlags, false);
+        self.keyHeld = NO;
+      });
+      return;
+    }
+    if ([cmd[@"hold"] isEqual:@YES]) {
+      dispatch_async(dispatch_get_main_queue(), ^{
+        [self releaseHeldKey];
+        self.keyHeld = YES;
+        self.heldKeyCode = keyCode;
+        self.heldKeyFlags = cgFlags;
+        PostKey(keyCode, cgFlags, true);
+      });
+      return;
     }
 
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -1121,6 +1159,20 @@ int main(int argc, const char *argv[]) {
     signal(SIGPIPE, SIG_IGN);
     gBridge = [[CodexMicroBridge alloc] init];
 
+    // Stop through the main loop, so a held key is released before the helper exits.
+    static dispatch_source_t stopSignals[3];
+    const int stopSignalNumbers[] = {SIGTERM, SIGINT, SIGHUP};
+    for (int i = 0; i < 3; i++) {
+      signal(stopSignalNumbers[i], SIG_IGN);
+      stopSignals[i] = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, (uintptr_t)stopSignalNumbers[i], 0,
+                                              dispatch_get_main_queue());
+      dispatch_source_set_event_handler(stopSignals[i], ^{
+        gBridge.shouldStop = YES;
+        CFRunLoopStop(CFRunLoopGetMain());
+      });
+      dispatch_resume(stopSignals[i]);
+    }
+
     for (int i = 1; i < argc; i++) {
       if (strcmp(argv[i], "--probe") == 0) {
         gBridge.probeMode = YES;
@@ -1221,6 +1273,11 @@ int main(int argc, const char *argv[]) {
       @autoreleasepool {
         CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.5, true);
       }
+    }
+
+    if (gBridge.keyHeld) {
+      [gBridge releaseHeldKey];
+      usleep(50000);  // The window server can drop an event whose sender exits at once.
     }
 
     if (gBridge.activeDevice) {
