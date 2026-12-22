@@ -488,6 +488,11 @@ export function parseDeviceRpcMessage(msg, userAliases = {}, splitMicKey = false
     return { kind: 'key_press', rawKey: String(rawKey), logicalKey, act: 1 };
   }
 
+  // The Codex Micro announces every layer change, whether an app or the user made it.
+  if (method === 'kb.pl') {
+    return { kind: 'layer_changed', layerIndex: Number.isFinite(params.l) ? params.l : null };
+  }
+
   if (method === 'v.oai.rad' || method === 'input.stick') {
     if (params.dir !== undefined && params.dir !== null) {
       const rawDir = String(params.dir);

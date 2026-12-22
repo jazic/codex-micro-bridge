@@ -177,7 +177,11 @@
       } else {
         sub.textContent = 'Device connected (click Refresh to sync MADE90 live keymap)';
       }
-      if (appState.isHardwareOwner === false) {
+      if (appState.config?.layer2Only && appState.deviceKind !== 'made90') {
+        sub.textContent = appState.hardwareLayer === 2
+          ? 'Layer 2 · Orca controls the keys'
+          : `Layer ${appState.hardwareLayer ?? 'unknown'} · Orca is off here (it only uses layer 2)`;
+      } else if (appState.isHardwareOwner === false) {
         const holder = appState.hardwareOwner === 'codex' ? 'ChatGPT / Codex' : 'Antigravity';
         sub.textContent += ` · Standby (controlled by ${holder}; focus Orca to reclaim)`;
       } else if (appState.peerOnline || appState.codexOnline) {
@@ -229,6 +233,7 @@
     }
     $('split-mic-toggle').checked = Boolean(cfg.splitMicKey);
     $('single-focus-toggle').checked = Boolean(cfg.singlePressFocus);
+    $('layer2-toggle').checked = Boolean(cfg.layer2Only);
     if (appState?.pluginVersion && $('plugin-version-tag')) {
       $('plugin-version-tag').textContent = `v${appState.pluginVersion}`;
     }
@@ -883,6 +888,7 @@
   $('slash-mode-select').addEventListener('change', (e) => updateConfig({ slashSubmitMode: e.target.value }));
   $('split-mic-toggle').addEventListener('change', (e) => updateConfig({ splitMicKey: e.target.checked }));
   $('single-focus-toggle').addEventListener('change', (e) => updateConfig({ singlePressFocus: e.target.checked }));
+  $('layer2-toggle').addEventListener('change', (e) => updateConfig({ layer2Only: e.target.checked }));
   $('ambient-sync-toggle').addEventListener('change', (e) => updateConfig({ ambientSync: e.target.checked }));
   $('ambient-mode-select').addEventListener('change', (e) => updateConfig({ ambientSyncMode: e.target.value }));
   $('mirror-slot-select').addEventListener('change', (e) => {
