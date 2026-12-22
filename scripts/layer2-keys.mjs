@@ -19,7 +19,7 @@ import { createInterface } from 'node:readline';
 import { isDeepStrictEqual } from 'node:util';
 
 const FILE = 'keymap.json';
-// Half of what the input app sends at once, so the helper's own framing stays well inside the limit.
+// Half of what the input app reads at once, so a reply stays well inside the helper's 8 KB line limit.
 const CHUNK = 1536;
 const sha1 = (data) => createHash('sha1').update(data).digest('hex');
 
@@ -46,8 +46,10 @@ export function planLayer2(raw) {
 
 /** `call(method, params)` resolves with the device's result. */
 export async function readKeymap(call) {
-  const listed = (await call('fs.list')).find((f) => f.name === FILE);
+  // The device sends a checksum only when asked. This is the input app's own request.
+  const listed = (await call('fs.list', { checksum: true })).find((f) => f.name === FILE);
   if (!listed) throw new Error(`The device has no ${FILE}.`);
+  if (!listed.checksum) throw new Error('The device sent no checksum, so the keymap cannot be checked. Stopped.');
   const parts = [];
   let offset = 0;
   while (offset < listed.size) {
@@ -62,26 +64,27 @@ export async function readKeymap(call) {
   return raw;
 }
 
+/**
+ * Replaces the whole file with one message. The device acts only on a complete message, so a break
+ * on the way changes nothing. fs.writebin would need two messages, with half a file in between.
+ */
 export async function writeKeymap(call, data) {
-  // The helper sends "/" as "\/", which is untested on the device. Plain keymaps never contain it.
-  if (data.toString('base64').includes('/')) throw new Error('This keymap has characters this script cannot send safely. Nothing was written.');
-  for (let offset = 0; offset < data.length; offset += CHUNK) {
-    await call('fs.writebin', {
-      file: FILE,
-      data: data.subarray(offset, offset + CHUNK).toString('base64'),
-      append: true,
-      completed: offset + CHUNK >= data.length,
-      offset,
-    });
-  }
-  if (!(await readKeymap(call)).equals(data)) throw new Error('The device does not hold what was written.');
+  const text = data.toString('utf8');
+  // The helper sends "/" as "\/" and other letters as raw UTF-8; both are untested on the device.
+  if (/[^\x20-\x2e\x30-\x7e]/.test(text)) throw new Error('This keymap has characters this script cannot send safely. Nothing was written.');
+  // An error or a lost answer does not say what the device holds. Only reading it back does.
+  const failed = await call('fs.write', { file: FILE, data: text }).then(() => null, (e) => e);
+  const now = await readKeymap(call).catch((e) => e);
+  if (Buffer.isBuffer(now) && now.equals(data)) return;
+  throw new Error(`The device does not hold what was written${failed ? ` (${failed.message})` : ''}. ${
+    Buffer.isBuffer(now) ? `It holds ${now.length} bytes, sha1 ${sha1(now)}.` : `Reading it back failed: ${now.message}`}`);
 }
 
 function openDevice(helper) {
   const proc = spawn(helper, [], { stdio: ['pipe', 'pipe', 'inherit'] });
   const waiting = new Map();
-  // Far from the small ids the plugin and the input app use, so replies cannot be mixed up.
-  let id = 700_000_000 + Math.floor(Math.random() * 1e6) * 100;
+  // The firmware documents ids up to 998. The plugin counts up from 1, so start high.
+  let id = 900;
   let onConnected;
   const connected = new Promise((resolve, reject) => {
     onConnected = resolve;
@@ -96,14 +99,15 @@ function openDevice(helper) {
     }
     const reply = msg.type === 'rpc_rx' ? msg.json : null;
     const pending = reply && waiting.get(reply.id);
-    if (!pending) return;
+    // Another program may use the same id; the device names the method in its reply.
+    if (!pending || (reply.method && reply.method !== pending.method)) return;
     waiting.delete(reply.id);
     if (reply.error) pending.reject(new Error(`${pending.method}: ${reply.error.message}`));
     else pending.resolve(reply.result);
   });
   const call = (method, params) =>
     new Promise((resolve, reject) => {
-      const json = { id: ++id, method, ...(params && { params }) };
+      const json = { id: id++, method, ...(params && { params }) };
       waiting.set(json.id, { method, resolve, reject });
       setTimeout(() => waiting.delete(json.id) && reject(new Error(`${method}: no answer in 10 seconds.`)), 10_000).unref();
       proc.stdin.write(`${JSON.stringify({ cmd: 'send_rpc', json })}\n`);
@@ -125,7 +129,7 @@ async function main(args) {
     return args[i + 1];
   };
   const show = ({ data, changes }, raw) => {
-    console.log(`now   ${raw.length} bytes, sha1 ${sha1(raw)}\nafter ${data.length} bytes, sha1 ${sha1(data)}\n`);
+    console.log(`now   ${raw ? `${raw.length} bytes, sha1 ${sha1(raw)}` : 'unreadable'}\nafter ${data.length} bytes, sha1 ${sha1(data)}\n`);
     if (!changes.length) console.log('Layer 2 already has these keys. Nothing to do.');
     for (const c of changes) console.log(`${c.path}\n  - ${JSON.stringify(c.before)}\n  + ${JSON.stringify(c.after)}`);
   };
@@ -147,21 +151,30 @@ async function main(args) {
   const device = openDevice(value('--helper') ?? fileURLToPath(new URL('../packages/orca/native/codex-micro-hid', import.meta.url)));
   try {
     await device.connected;
-    const raw = await readKeymap(device.call);
-    const plan = wanted ? { data: wanted, changes: [{ path: 'whole keymap', before: sha1(raw), after: sha1(wanted) }] } : planLayer2(raw);
+    // A restore must also work when the keymap on the device is damaged or gone.
+    const raw = await readKeymap(device.call).catch((e) => {
+      if (!wanted) throw e;
+      console.log(`The keymap on the device cannot be read (${e.message}), so there is no new backup of it.`);
+      return null;
+    });
+    const plan = wanted ? { data: wanted, changes: [{ path: 'whole keymap', before: raw && sha1(raw), after: sha1(wanted) }] } : planLayer2(raw);
     show(plan, raw);
     if (!write) return console.log('\nDry run. Nothing was written.');
-    if (plan.data.equals(raw)) return;
-    const dir = join(homedir(), '.config', 'codex-micro-orca', 'keymap-backups');
-    const backup = join(dir, `keymap-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(backup, raw, { flag: 'wx' });
-    console.log(`\nBackup: ${backup}\nUndo:   node scripts/layer2-keys.mjs --restore '${backup}'`);
+    if (raw && plan.data.equals(raw)) return;
+    if (raw) saveBackup(raw);
     await writeKeymap(device.call, plan.data);
-    console.log('Written, read back, and identical.');
+    console.log('Written in one message, read back, and identical.');
   } finally {
     device.close();
   }
+}
+
+function saveBackup(raw) {
+  const dir = join(homedir(), '.config', 'codex-micro-orca', 'keymap-backups');
+  const backup = join(dir, `keymap-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(backup, raw, { flag: 'wx' });
+  console.log(`\nBackup: ${backup}\nUndo:   node scripts/layer2-keys.mjs --restore '${backup}'`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

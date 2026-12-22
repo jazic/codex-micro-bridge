@@ -695,26 +695,43 @@ test('layer2-keys: copies only keys, dial and joystick to layer 2', () => {
   assert.throws(() => planLayer2(Buffer.from(JSON.stringify(before))), /Layer 1/);
 });
 
-test('layer2-keys: reads and writes in chunks and notices a damaged copy', async () => {
-  let stored = Buffer.from(JSON.stringify(sampleKeymap()));
-  let pending = Buffer.alloc(0);
-  let damage = false;
-  let writes = 0;
+test('layer2-keys: checks every read, writes in one message, and undo leaves no bytes over', async () => {
+  const old = Buffer.from(JSON.stringify(sampleKeymap()));
+  let stored = old;
+  let write = (next) => next;
+  let checksums = true;
+  const sent = [];
+  // Like firmware 0.7.0: a checksum only when asked for.
   const call = async (method, params) => {
-    if (method === 'fs.list') return [{ name: 'keymap.json', size: stored.length, checksum: createHash('sha1').update(stored).digest('hex') }];
-    if (method === 'fs.readbin') return { data: stored.subarray(params.offset, params.offset + params.len).toString('base64') };
-    writes += 1;
-    assert.equal(params.offset, pending.length);
-    pending = Buffer.concat([pending, Buffer.from(params.data, 'base64')]);
-    if (params.completed) {
-      stored = damage ? pending.subarray(1) : pending;
-      pending = Buffer.alloc(0);
+    sent.push(method);
+    if (method === 'fs.list') {
+      return [{ name: 'keymap.json', size: stored.length, dir: false, ...(checksums && params?.checksum && { checksum: createHash('sha1').update(stored).digest('hex') }) }];
     }
+    if (method === 'fs.readbin') return { data: stored.subarray(params.offset, params.offset + params.len).toString('base64') };
+    assert.equal(method, 'fs.write');
+    stored = write(Buffer.from(params.data));
   };
   const { data } = planLayer2(await readKeymap(call));
+  assert.ok(data.length > old.length);
   await writeKeymap(call, data);
   assert.deepEqual(stored, data);
-  assert.equal(writes, Math.ceil(data.length / 1536));
-  damage = true;
-  await assert.rejects(writeKeymap(call, data), /does not hold/);
+  assert.equal(sent.filter((m) => m === 'fs.write').length, 1);
+
+  // Undo: the old file is shorter. A device that keeps the tail of the longer one is caught.
+  write = (next) => Buffer.concat([next, stored.subarray(next.length)]);
+  await assert.rejects(writeKeymap(call, old), /does not hold/);
+  write = (next) => next;
+  await writeKeymap(call, old);
+  assert.deepEqual(stored, old);
+
+  // A lost answer is not a failed write; a refused write is, and the old file is still there.
+  write = (next) => { stored = next; throw new Error('no answer'); };
+  await writeKeymap(call, data);
+  write = () => { throw new Error('too long'); };
+  await assert.rejects(writeKeymap(call, old), /too long.*It holds/);
+  assert.deepEqual(stored, data);
+
+  await assert.rejects(writeKeymap(call, Buffer.from('{"name":"a/b"}')), /Nothing was written/);
+  checksums = false;
+  await assert.rejects(readKeymap(call), /no checksum/);
 });
