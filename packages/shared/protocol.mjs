@@ -394,6 +394,41 @@ export function directionFromRadAngle(angle) {
   return 'stick_up';
 }
 
+const STICK_PRESS = 0.35;
+// Lower than the press level, so a stick wobbling around one threshold does not count as let go.
+const STICK_RELEASE = 0.25;
+const STICK_SETTLE_MS = 300;
+const STICK_LOST_RELEASE_MS = 5000;
+
+/**
+ * One push = one action. The stick reports its position in bursts, both on the way out and on the
+ * way back (up to 280 ms later on a real device), so a push stays latched until the stick is back
+ * in the centre, and a bounce shortly after that is ignored. Returns true when a push should act.
+ */
+export function createStickLatch() {
+  let away = false;
+  let fired = false;
+  let lastAt = -Infinity;
+  let centredAt = -Infinity;
+  return (parsed, now = Date.now()) => {
+    if (parsed.kind === 'stick_release') {
+      if (away && !(parsed.distance > STICK_RELEASE)) {
+        away = false;
+        fired = false;
+        centredAt = now;
+      }
+      return false;
+    }
+    // Long silence means the centre report got lost; do not leave the stick dead.
+    if (now - lastAt > STICK_LOST_RELEASE_MS) fired = false;
+    away = true;
+    lastAt = now;
+    if (fired || now - centredAt < STICK_SETTLE_MS) return false;
+    fired = true;
+    return true;
+  };
+}
+
 export function parseDeviceRpcMessage(msg, userAliases = {}, splitMicKey = false) {
   if (!msg || typeof msg !== 'object') return null;
 
@@ -462,11 +497,11 @@ export function parseDeviceRpcMessage(msg, userAliases = {}, splitMicKey = false
       }
     }
     const d = Number(params.d ?? params.distance ?? 0);
-    if (Number.isFinite(d) && d <= 0.35) {
-      return { kind: 'stick_release' };
+    if (Number.isFinite(d) && d <= STICK_PRESS) {
+      return { kind: 'stick_release', distance: d };
     }
     const dir = directionFromRadAngle(params.a ?? params.angle);
-    return dir ? { kind: 'stick_dir', logicalKey: dir, rawKey: dir.toUpperCase() } : null;
+    return dir ? { kind: 'stick_dir', logicalKey: dir, rawKey: dir.toUpperCase(), distance: d } : null;
   }
 
   return null;

@@ -146,6 +146,9 @@ export class ActionExecutor {
         if (this.driver.togglePanel) this.driver.togglePanel();
         else this.executeWithPrimary('cmd+l', 60);
         return { executed: true, action };
+      case 'toggle_left_sidebar':
+        this.executeWithPrimary('cmd+b', 60);
+        return { executed: true, action };
       case 'approve':
         if (this.driver.approve) this.driver.approve();
         else this.executeWithPrimary('enter', 40);

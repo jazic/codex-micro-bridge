@@ -14,6 +14,7 @@ export const ACTION_CATALOG = [
   { id: 'focus_agy', label: 'Focus Antigravity (Hand Over Keyboard)', short: 'AGY' },
   { id: 'focus_codex', label: 'Focus ChatGPT / Codex (Yield Keyboard)', short: 'Codex' },
   { id: 'new_conversation', label: 'New Conversation (Cmd+N)', short: 'New' },
+  { id: 'toggle_left_sidebar', label: 'Toggle Left Sidebar (Cmd+B)', short: 'Sidebar' },
   { id: 'toggle_panel', label: 'Toggle Side Panel (Cmd+L)', short: 'Panel' },
   { id: 'approve', label: 'Approve / Send (Enter)', short: 'Approve' },
   { id: 'reject_or_stop', label: 'Cancel / Stop (Esc)', short: 'Stop' },

@@ -10,3 +10,4 @@ export function createAmbientTargetPicker(opts?: { holdMs?: number }): {
 export function buildThStatusRequest(...args: any[]): any
 export function buildRgbCfgRequest(...args: any[]): any
 export function parseDeviceRpcMessage(...args: any[]): any
+export function createStickLatch(): (parsed: any, now?: number) => boolean

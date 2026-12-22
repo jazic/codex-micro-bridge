@@ -557,19 +557,30 @@ body {
   border-radius: 10px;
 }
 
-.codex-stick-label {
+/* Four triangles that meet in the middle, so the whole cell is clickable. */
+.codex-stick-zone {
   position: absolute;
+  inset: 0;
+  display: flex;
+  padding: 2px;
+  border: 0;
+  background: transparent;
   font-size: 9px;
   font-weight: 700;
   color: var(--key-sub);
   line-height: 1;
-  pointer-events: none;
+  cursor: pointer;
 }
-
-.codex-stick-label.up { top: 2px; left: 50%; transform: translateX(-50%); }
-.codex-stick-label.down { bottom: 2px; left: 50%; transform: translateX(-50%); }
-.codex-stick-label.left { left: 2px; top: 50%; transform: translateY(-50%); }
-.codex-stick-label.right { right: 2px; top: 50%; transform: translateY(-50%); }
+.codex-stick-zone.up { clip-path: polygon(0 0, 100% 0, 50% 50%); align-items: flex-start; justify-content: center; }
+.codex-stick-zone.down { clip-path: polygon(0 100%, 100% 100%, 50% 50%); align-items: flex-end; justify-content: center; }
+.codex-stick-zone.left { clip-path: polygon(0 0, 0 100%, 50% 50%); align-items: center; justify-content: flex-start; }
+.codex-stick-zone.right { clip-path: polygon(100% 0, 100% 100%, 50% 50%); align-items: center; justify-content: flex-end; }
+/* An outline would be clipped to the triangle, so states fill it instead. */
+.codex-stick-zone:hover,
+.codex-stick-zone:focus-visible { outline: none; background: rgba(37, 99, 235, 0.35); }
+.codex-stick-zone.selected,
+.codex-stick-zone.live-press { background: rgba(37, 99, 235, 0.75); color: #fff; }
+.codex-stick-zone.selected:focus-visible { background: #1d4ed8; }
 
 .m90-top {
   display: flex;
