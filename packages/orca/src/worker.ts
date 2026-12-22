@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { ActionExecutor, parseShortcutString } from './actions.mjs'
-import { loadBots, loadChatStates, openBotTarget, orcaCliCandidates, parseBotTarget } from './bots'
+import { describeBotWork, loadBots, loadBotWork, loadChatStates, openBotTarget, orcaCliCandidates, parseBotTarget, type BotWork } from './bots'
 import {
   ACTION_CATALOG,
   DATA_DIR,
@@ -113,6 +113,8 @@ interface AgentEntry {
   phase: string
   unread: boolean
   updatedAt: number
+  working?: boolean
+  tasks?: string
 }
 
 let api: OrcaWorkerApi | null = null
@@ -156,6 +158,9 @@ let bots: MicroBot[] = []
 let botsLoadedAt = 0
 let chatStates: Awaited<ReturnType<typeof loadChatStates>> = new Map()
 let chatStatesLoadedAt = 0
+let botWork = new Map<string, BotWork>()
+let botWorkLoadedAt = 0
+let botWorkRefresh: Promise<void> | null = null
 let botRefresh: Promise<void> | null = null
 let botError: { slot: number; message: string } | null = null
 let botOpenSeq = 0
@@ -218,6 +223,8 @@ function botEntry(id: string): AgentEntry | null {
   const chat = bot?.chats.find((c) => c.id === target.chatId)
   const live = chatStates.get(botChatId(id) || '')
   const updatedAt = live?.updatedAt || 0
+  const work = botWork.get(target.botId)
+  const state = live?.state || (target.chatId ? '' : work?.state) || ''
   return {
     id,
     title: target.chatId ? chat?.title || 'Bot chat' : 'Home chat',
@@ -226,8 +233,11 @@ function botEntry(id: string): AgentEntry | null {
     terminalId: null,
     kind: 'bot',
     agentName: '',
-    state: live?.state || '',
-    ...phaseForState(live?.state || '', id, updatedAt),
+    state,
+    // A bot key shows the bot's open tasks; a single chat keeps its chat status.
+    ...(target.chatId
+      ? phaseForState(state, id, updatedAt)
+      : { ...describeBotWork(work?.counts, state), working: state === 'working', unread: false }),
     updatedAt
   }
 }
@@ -253,7 +263,9 @@ function computeSlots(entries: AgentEntry[]): MicroSlot[] {
       state: item?.state || '',
       unread: Boolean(item?.unread),
       focused: i === focusedSlotIndex,
-      pinned
+      pinned,
+      working: item?.working,
+      tasks: item?.tasks
     }
   }
 
@@ -453,7 +465,7 @@ function syncHardwareLeds(force = false): void {
   const idleMs = Date.now() - lastActivityAt
   const autoDimMs = (config.autoDimMinutes || 0) * 60_000
   const isAutoDimmed = autoDimMs > 0 && idleMs >= autoDimMs
-  const hasBusyOrUnread = slots.some((s) => ['thinking', 'tool', 'awaiting', 'done', 'error'].includes(s.phase))
+  const hasBusyOrUnread = slots.some((s) => s.working || ['thinking', 'tool', 'awaiting', 'done', 'error', 'bot_needs_you'].includes(s.phase))
   const nextDimmed = isLockedOff || (isAutoDimmed && !hasBusyOrUnread)
   if (hasBusyOrUnread && !isLockedOff) lastActivityAt = Date.now()
   dimmed = nextDimmed
@@ -466,7 +478,7 @@ function syncHardwareLeds(force = false): void {
     scheduleAmbientHoldRefresh(picked.holdRemainingMs + 20)
   }
   const sig = JSON.stringify({
-    s: slots.map((x) => `${x.phase}:${x.agentId ? 1 : 0}`),
+    s: slots.map((x) => `${x.phase}:${x.agentId ? 1 : 0}:${x.working ? 1 : 0}`),
     b: config.brightness,
     sat: config.ledSaturation,
     d: dimmed,
@@ -527,11 +539,26 @@ function ackSlot(slotIdx: number): void {
   }
 }
 
-async function openBotSlot(slot: MicroSlot): Promise<boolean> {
+// Orca opens a link in its own time, so wait until the bot's workspace is the one showing.
+async function botIsShowing(name: string): Promise<boolean> {
+  for (let i = 0; i < 8; i++) {
+    await new Promise((r) => setTimeout(r, 400))
+    const context = await (api?.host as any)?.call('workspace.readContext').catch(() => null)
+    if (context?.displayName === name) return true
+  }
+  return false
+}
+
+async function openBotSlot(slot: MicroSlot, toType = false): Promise<boolean> {
   const seq = ++botOpenSeq
   try {
     // A later key press wins over one still being looked up.
-    if (!(await openBotTarget(slot.agentId || '', () => seq === botOpenSeq))) return false
+    const opened = await openBotTarget(slot.agentId || '', () => seq === botOpenSeq)
+    if (!opened) return false
+    if (toType && opened === 'requested' && !(await botIsShowing(slot.workspaceName))) {
+      throw new Error('Orca did not show this bot in time, so nothing was typed.')
+    }
+    if (seq !== botOpenSeq) return false
     botError = null
     focusApp()
     postState()
@@ -595,7 +622,7 @@ async function sendTextToSlot(slot: MicroSlot | undefined, text: string, submit:
     }
   }
   // Never type into whatever chat is showing when the bot's own chat did not open.
-  if (slot?.kind === 'bot' && !(await openBotSlot(slot))) return
+  if (slot?.kind === 'bot' && !(await openBotSlot(slot, true))) return
   // Chat agent (or empty slot): focus its workspace, then paste via the bridge.
   if (slot?.workspaceId) {
     try {
@@ -621,7 +648,7 @@ async function approveFocused(): Promise<void> {
     } catch {}
   }
   if (slot?.kind !== 'bot') void focusSlotByIndex(focusedSlotIndex)
-  else if (!(await openBotSlot(slot))) return
+  else if (!(await openBotSlot(slot, true))) return
   focusApp()
   setTimeout(() => bridgeShortcut('enter'), 40)
 }
@@ -635,14 +662,14 @@ async function rejectFocused(): Promise<void> {
     } catch {}
   }
   if (slot?.kind !== 'bot') void focusSlotByIndex(focusedSlotIndex)
-  else if (!(await openBotSlot(slot))) return
+  else if (!(await openBotSlot(slot, true))) return
   focusApp()
   setTimeout(() => bridgeShortcut('escape'), 40)
 }
 
 async function newConversation(): Promise<void> {
   const slot = currentSlots[focusedSlotIndex]
-  if (slot?.kind === 'bot' && !(await openBotSlot(slot))) return
+  if (slot?.kind === 'bot' && !(await openBotSlot(slot, true))) return
   if (slot?.workspaceId && slot.agentName && api) {
     try {
       await (api.host as any).call('agent.launch', { workspaceId: slot.workspaceId, agent: slot.agentName })
@@ -1202,14 +1229,33 @@ function refreshBots(forPanel = false): Promise<void> {
       }
     } catch (e) {
       log(`bot refresh failed: ${(e as Error)?.message || e}`)
-    } finally {
-      botRefresh = null
     }
+    void refreshBotWork()
+    currentSlots = computeSlots(currentEntries)
+    syncHardwareLeds(false)
+    postState()
+  })().finally(() => {
+    // Not inside the body: with nothing due it ends before `botRefresh` is even assigned.
+    botRefresh = null
+  })
+  return botRefresh
+}
+
+// Open tasks change slowly and may come from another server, so read them every 30 seconds and on
+// their own: a slow server must not hold up the chat status of the other keys.
+function refreshBotWork(): Promise<void> {
+  const ids = orcaPinnedSlots.map(parseBotTarget).filter((t) => t && !t.chatId).map((t) => t!.botId)
+  const pinned = bots.filter((b) => ids.includes(b.id))
+  if (botWorkRefresh || !pinned.length || Date.now() - botWorkLoadedAt < 30_000) return botWorkRefresh || Promise.resolve()
+  botWorkLoadedAt = Date.now()
+  botWorkRefresh = (async () => {
+    botWork = new Map(await Promise.all(pinned.map(async (b) => [b.id, await loadBotWork(b)] as [string, BotWork])))
+    botWorkRefresh = null
     currentSlots = computeSlots(currentEntries)
     syncHardwareLeds(false)
     postState()
   })()
-  return botRefresh
+  return botWorkRefresh
 }
 
 let lastCliPollAt = 0
@@ -1337,6 +1383,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   ownerCoord.register()
   botsLoadedAt = 0
   chatStatesLoadedAt = 0
+  botWorkLoadedAt = 0
   botError = null
 
   try {
@@ -1378,6 +1425,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     orca.panels.handle('micro.refresh', async () => {
       if (!bridgeProc && !noHardware) startNativeBridge()
       botsLoadedAt = 0
+      botWorkLoadedAt = 0
       void refreshBots(true)
       await refreshAgents()
       requestDeviceStatus()
@@ -1431,6 +1479,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       orcaPinnedSlots[index] = agentId
       if (botError?.slot === index) botError = null
       chatStatesLoadedAt = 0
+      botWorkLoadedAt = 0
       void refreshBots()
       try {
         await orca.storage.set('orcaPinnedSlots', orcaPinnedSlots)

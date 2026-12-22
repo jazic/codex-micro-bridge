@@ -13,6 +13,15 @@ export const LED_EFFECT = {
   SHALLOW_BREATH: 6,
 };
 
+// Open tasks of a bot (Orca bot keys only). Solid, so a pulse can mean "chat is working".
+const BOT_TASK_STYLES = {
+  bot_needs_you:   { hex: '#FF5500', colorInt: 0xFF5500, brightnessMul: 1.0, effect: LED_EFFECT.SOLID, speed: 0.65, label: 'Needs you' },
+  bot_in_progress: { hex: '#0044FF', colorInt: 0x0044FF, brightnessMul: 1.0, effect: LED_EFFECT.SOLID, speed: 0.65, label: 'In progress' },
+  bot_waiting:     { hex: '#D1D5DB', colorInt: 0xFFFFFF, brightnessMul: 0.3, effect: LED_EFFECT.SOLID, speed: 0.65, label: 'Waiting' },
+  bot_none:        { hex: '#1F2937', colorInt: 0xFFFFFF, brightnessMul: 0.0, effect: LED_EFFECT.OFF, speed: 0.65, label: 'No tasks' },
+  bot_unknown:     { hex: '#9900FF', colorInt: 0x9900FF, brightnessMul: 0.3, effect: LED_EFFECT.SOLID, speed: 0.65, label: 'Unknown' },
+};
+
 export const LED_PALETTES = {
   high: {
     unassigned: { hex: '#1F2937', colorInt: 0x000000, brightnessMul: 0.0, effect: LED_EFFECT.OFF, speed: 0.5, label: 'Unassigned' },
@@ -22,6 +31,7 @@ export const LED_PALETTES = {
     awaiting:   { hex: '#FF5500', colorInt: 0xFF5500, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 0.9, label: 'Waiting' },
     done:       { hex: '#00FF33', colorInt: 0x00FF33, brightnessMul: 1.0, effect: LED_EFFECT.SOLID, speed: 0.5, label: 'Done' },
     error:      { hex: '#FF0011', colorInt: 0xFF0011, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 1.0, label: 'Error' },
+    ...BOT_TASK_STYLES,
   },
   soft: {
     unassigned: { hex: '#1F2937', colorInt: 0x000000, brightnessMul: 0.0, effect: LED_EFFECT.OFF, speed: 0.5, label: 'Unassigned' },
@@ -31,6 +41,10 @@ export const LED_PALETTES = {
     awaiting:   { hex: '#F59E0B', colorInt: 0xF59E0B, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 0.9, label: 'Waiting' },
     done:       { hex: '#22C55E', colorInt: 0x22C55E, brightnessMul: 0.9, effect: LED_EFFECT.SOLID, speed: 0.5, label: 'Done' },
     error:      { hex: '#EF4444', colorInt: 0xEF4444, brightnessMul: 1.0, effect: LED_EFFECT.BREATH, speed: 1.0, label: 'Error' },
+    ...BOT_TASK_STYLES,
+    bot_needs_you:   { ...BOT_TASK_STYLES.bot_needs_you, hex: '#F59E0B', colorInt: 0xF59E0B },
+    bot_in_progress: { ...BOT_TASK_STYLES.bot_in_progress, hex: '#3B82F6', colorInt: 0x3B82F6 },
+    bot_unknown:     { ...BOT_TASK_STYLES.bot_unknown, hex: '#8B5CF6', colorInt: 0x8B5CF6 },
   },
 };
 
@@ -205,13 +219,14 @@ export function buildThStatusRequest(
     }
     const phase = sourceSlot.phase || 'idle';
     const st = styleForPhase(phase, saturation);
-    const b = Number((master * st.brightnessMul).toFixed(2));
+    // A working bot without tasks still needs some light to pulse.
+    const b = Number((master * (st.brightnessMul || (sourceSlot.working ? 0.3 : 0))).toFixed(2));
     const c = scaleColorByBrightness ? scaleRgbColor(st.colorInt, b) : (b > 0 ? st.colorInt : 0);
     params.push({
       id: i,
       c,
       b,
-      e: b > 0 ? st.effect : (scaleColorByBrightness ? LED_EFFECT.SOLID : LED_EFFECT.OFF),
+      e: b > 0 ? (sourceSlot.working ? LED_EFFECT.BREATH : st.effect) : (scaleColorByBrightness ? LED_EFFECT.SOLID : LED_EFFECT.OFF),
       s: st.speed,
       sk: 0,
       sa: (ambientSync && i === saSlotIdx) ? 1 : 0,
@@ -249,7 +264,7 @@ export function buildRgbCfgRequest(
   const st = styleForPhase(phase, saturation);
   const ambientColorRaw = ambientSync ? st.colorInt : 0xFFFFFF;
   const ambientBright = ambientSync
-    ? Number((master * (phase === 'idle' ? 0.35 : 1.0)).toFixed(2))
+    ? Number((master * (phase === 'idle' ? 0.35 : phase.startsWith('bot_') ? st.brightnessMul : 1.0)).toFixed(2))
     : Number((master * 0.35).toFixed(2));
   const ambientEffect = ambientSync && (phase === 'thinking' || phase === 'tool' || phase === 'awaiting' || phase === 'error')
     ? LED_EFFECT.BREATH

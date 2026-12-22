@@ -639,6 +639,7 @@
     }
 
     $('insp-slot-agent-wrap').hidden = !isAgentSlot;
+    $('bot-legend').hidden = !slotMeta?.tasks;
     if (isAgentSlot) {
       const agentSel = $('insp-slot-agent');
       const avail = appState?.availableAgents || [];
@@ -658,12 +659,11 @@
           if (!items.length) return;
           const group = document.createElement('optgroup');
           group.label = label;
-          for (const { id, text, disabled } of items) {
+          for (const { id, text } of items) {
             seenIds.add(id);
             const opt = document.createElement('option');
             opt.value = id;
             opt.textContent = text;
-            opt.disabled = Boolean(disabled);
             group.appendChild(opt);
           }
           agentSel.appendChild(group);
@@ -674,8 +674,7 @@
         })));
         addGroup('Bots (opens the current Home chat)', bots.map((b) => ({
           id: `bot:${b.id}`,
-          text: b.server ? `${b.name} · on ${b.server}, cannot be opened from a key` : b.name,
-          disabled: b.server,
+          text: b.server ? `${b.name} · on ${b.server}` : b.name,
         })));
         for (const b of bots) {
           addGroup(`Bot chats: ${b.name}`, b.chats.map((c) => ({ id: `botchat:${b.id}:${c.id}`, text: c.title })));
@@ -694,14 +693,14 @@
     $('insp-sub').textContent = botError
       ? `Could not open: ${botError}`
       : slotMeta?.agentId
-      ? `Assigned: ${slotMeta.workspaceName ? `${slotMeta.workspaceName} / ` : ''}${slotMeta.title} (${slotMeta.phaseLabel}${slotMeta.pinned ? ' · Pinned' : ''})`
+      ? `Assigned: ${slotMeta.workspaceName ? `${slotMeta.workspaceName} / ` : ''}${slotMeta.title} (${slotMeta.tasks || slotMeta.phaseLabel}${slotMeta.pinned ? ' · Pinned' : ''})`
       : `Codex Micro Role: ${LOGICAL_ROLE_META[selectedLogical]?.label || selectedLogical}`;
   }
 
   function renderDiagnostics() {
     const pal = appState?.phasePalette;
     if (pal) {
-      for (const dot of document.querySelectorAll('#led-legend .led-dot[data-phase]')) {
+      for (const dot of document.querySelectorAll('.led-legend .led-dot[data-phase]')) {
         const p = dot.getAttribute('data-phase');
         if (pal[p]?.hex) dot.style.backgroundColor = pal[p].hex;
       }

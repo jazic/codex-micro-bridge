@@ -34,8 +34,15 @@ function runOrca(args: string[]): Promise<any> {
   return tryBin(orcaCliCandidates())
 }
 
-// Tests replace `run`.
-export const cli = { run: runOrca }
+function openLink(url: string): Promise<void> {
+  if (process.platform !== 'darwin') return Promise.reject(new Error('Bots on a paired server can only be opened on a Mac.'))
+  return new Promise((resolve, reject) => {
+    execFile('/usr/bin/open', [url], { timeout: 8000 }, (err: any) => (err ? reject(new Error('macOS could not open the Orca link.')) : resolve()))
+  })
+}
+
+// Tests replace these.
+export const cli = { run: runOrca, openLink }
 
 export function parseBotTarget(id: string | null | undefined): { botId: string; chatId: string | null } | null {
   const m = /^(?:bot:([^:]+)|botchat:([^:]+):(.+))$/.exec(id || '')
@@ -45,8 +52,10 @@ export function parseBotTarget(id: string | null | undefined): { botId: string; 
 const chatsOf = async (botId: string): Promise<any[]> => (await cli.run(['bot', 'chats', '--bot', botId])).chats || []
 
 export async function loadBots(previous: MicroBot[]): Promise<MicroBot[]> {
-  const { bots = [] } = await cli.run(['bot', 'list'])
-  return Promise.all(
+  const { bots = [], unreachable = [] } = await cli.run(['bot', 'list'])
+  // A server that is down drops its bots from the list; keep the ones already known.
+  const missing = previous.filter((p) => unreachable.some((s: any) => s.name === p.server) && !bots.some((b: any) => b.id === p.id))
+  const loaded: MicroBot[] = await Promise.all(
     bots.map(async (b: any): Promise<MicroBot> => {
       const bot: MicroBot = { id: String(b.id), name: String(b.name), server: b.server?.name || null, homeChatId: null, chats: [] }
       if (bot.server) return bot
@@ -60,10 +69,14 @@ export async function loadBots(previous: MicroBot[]): Promise<MicroBot[]> {
       }
     })
   )
+  return [...loaded, ...missing]
 }
 
-/** Opens the target and makes it Orca's active tab; throws a message fit to show the user. */
-export async function openBotTarget(id: string, stillWanted: () => boolean = () => true): Promise<boolean> {
+/**
+ * Opens the target in Orca's main window; throws a message fit to show the user. 'requested' means
+ * Orca took a link to a bot on a paired server, which it opens without reporting back.
+ */
+export async function openBotTarget(id: string, stillWanted: () => boolean = () => true): Promise<'focused' | 'requested' | null> {
   const target = parseBotTarget(id)
   if (!target) throw new Error('This key has no bot chat')
   let chatId = target.chatId
@@ -71,20 +84,77 @@ export async function openBotTarget(id: string, stillWanted: () => boolean = () 
     // Home chats get replaced, so look the current one up on every press.
     if (!chatId) chatId = (await chatsOf(target.botId)).find((c) => c.home)?.id || null
     if (!chatId) throw new Error('This bot has no Home chat right now.')
-    if (!stillWanted()) return false
+    if (!stillWanted()) return null
     const opened = await cli.run(['bot', 'chats', 'open', chatId, '--bot', target.botId, '--focus'])
     if (!opened?.focused) throw new Error('Orca opened the chat but could not switch to it.')
-    return stillWanted()
+    return stillWanted() ? 'focused' : null
   } catch (e) {
     const message = (e as Error)?.message || String(e)
-    if (/^No bot named/.test(message)) throw new Error('This bot is not on this Mac any more. Pick another target for the key.')
+    if (/^No bot named/.test(message)) return openRemoteBot(target, stillWanted)
     if (/ has no chat /.test(message)) throw new Error('This chat no longer exists. Pick another target for the key.')
     throw e
   }
 }
 
-export async function loadChatStates(): Promise<Map<string, { state: string; updatedAt: number }>> {
-  const { agents = [] } = await cli.run(['agent', 'list'])
+// The CLI cannot focus a chat that lives on a paired server, but Orca's own link opens that bot's Home chat.
+async function openRemoteBot(target: { botId: string; chatId: string | null }, stillWanted: () => boolean): Promise<'requested' | null> {
+  const { bots = [], unreachable = [] } = await cli.run(['bot', 'list'])
+  const bot = target.chatId ? null : bots.find((b: any) => b.id === target.botId && b.server)
+  if (!bot) {
+    throw new Error(
+      unreachable.length
+        ? `This bot was not found, and Orca cannot reach ${unreachable.map((s: any) => s.name).join(', ')} right now.`
+        : 'This bot no longer exists. Pick another target for the key.'
+    )
+  }
+  if (!stillWanted()) return null
+  await cli.openLink(`orca://bot/${encodeURIComponent(target.botId)}`)
+  return stillWanted() ? 'requested' : null
+}
+
+export interface BotWork {
+  /** Open and closed items by status; null when they could not be read. */
+  counts: Record<string, number> | null
+  /** Home chat state, read here only for bots on a paired server. */
+  state: string
+}
+
+export async function loadBotWork(bot: MicroBot): Promise<BotWork> {
+  const env = bot.server ? ['--environment', bot.server] : []
+  const homeState = async () => {
+    const [{ chats = [] }, states] = await Promise.all([cli.run(['bot', 'chats', '--bot', bot.id, ...env]), loadChatStates(env)])
+    return states.get(chats.find((c: any) => c.home)?.id)?.state || ''
+  }
+  const [counts, state] = await Promise.all([
+    // `counts` covers every item, so one row is enough.
+    cli.run(['bot', 'item', 'list', '--bot', bot.id, '--limit', '1', ...env]).then((r) => r?.counts || null).catch(() => null),
+    bot.server ? homeState().catch(() => '') : ''
+  ])
+  return { counts, state }
+}
+
+/** The key's color phase and the words for its card. */
+export function describeBotWork(counts: BotWork['counts'] | undefined, state: string): { phase: string; tasks: string } {
+  const n = (status: string) => counts?.[status] || 0
+  const chatWaits = state === 'blocked' || state === 'waiting'
+  const phase =
+    n('needs_you') || chatWaits ? 'bot_needs_you'
+    : !counts ? 'bot_unknown'
+    : n('in_progress') ? 'bot_in_progress'
+    : n('waiting') || n('planned') ? 'bot_waiting'
+    : 'bot_none'
+  const parts = [
+    n('needs_you') && `${n('needs_you')} ${n('needs_you') === 1 ? 'needs' : 'need'} you`,
+    n('in_progress') && `${n('in_progress')} in progress`,
+    n('waiting') && `${n('waiting')} waiting`,
+    n('planned') && `${n('planned')} planned`
+  ].filter(Boolean)
+  const tasks = !counts ? 'Tasks unknown right now' : parts.length ? parts.join(', ') : 'No open tasks'
+  return { phase, tasks: tasks + (chatWaits ? ' · chat is waiting for you' : state === 'working' ? ' · chat is working' : '') }
+}
+
+export async function loadChatStates(env: string[] = []): Promise<Map<string, { state: string; updatedAt: number }>> {
+  const { agents = [] } = await cli.run(['agent', 'list', ...env])
   return new Map(
     agents.map((a: any) => [String(a.orcaSessionId), { state: String(a.state || ''), updatedAt: Number(a.updatedAt || 0) }])
   )

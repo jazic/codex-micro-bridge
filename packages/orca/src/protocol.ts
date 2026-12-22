@@ -57,12 +57,16 @@ export interface MicroSlot {
   unread: boolean
   focused: boolean
   pinned: boolean
+  /** Bot keys: the bot's chat is working, shown as a pulse over the task color. */
+  working?: boolean
+  /** Bot keys: open task counts in words. */
+  tasks?: string
 }
 
 export interface MicroBot {
   id: string
   name: string
-  /** Paired server the bot lives on; null for this Mac. Its chats cannot be focused from here. */
+  /** Paired server the bot lives on; null for this Mac. Only its Home chat can be opened from here. */
   server: string | null
   homeChatId: string | null
   chats: { id: string; title: string }[]

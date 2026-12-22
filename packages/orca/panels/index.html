@@ -147,6 +147,14 @@
             <span>Key Opens (A1–A6)</span>
             <select id="insp-slot-agent" class="select-control"></select>
           </label>
+          <div id="bot-legend" class="led-legend" aria-label="Bot key colors" hidden>
+            <span class="legend-item"><span class="led-dot" data-phase="bot_needs_you" style="background:#FF5500"></span>Needs you</span>
+            <span class="legend-item"><span class="led-dot" data-phase="bot_in_progress" style="background:#0044FF"></span>In progress</span>
+            <span class="legend-item"><span class="led-dot" data-phase="bot_waiting" style="background:#D1D5DB;border:1px solid #9ca3af"></span>Waiting or planned</span>
+            <span class="legend-item"><span class="led-dot" data-phase="bot_none" style="background:#1F2937;border:1px solid #9ca3af"></span>Off: no open tasks</span>
+            <span class="legend-item"><span class="led-dot" data-phase="bot_unknown" style="background:#9900FF"></span>Tasks unknown</span>
+            <span class="legend-item">Pulsing: chat is working</span>
+          </div>
           <label id="insp-text-wrap" class="insp-field" hidden>
             <span>Text / Slash Command</span>
             <div class="inline-field">

@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process'
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import { DEFAULT_MADE90_MAP, loadConfig, patchConfig, saveConfig } from './config.mjs'
 import { parseShortcutString } from './actions.mjs'
-import { cli } from './bots'
+import { cli, describeBotWork } from './bots'
 import { createOwnerCoordinator } from './owner.mjs'
 import * as main from './worker'
 
@@ -92,6 +92,7 @@ test('bot keys open the current Home chat or one exact chat, and say why when th
     if (cmd === 'bot list') {
       return { bots: [{ id: 'b1', name: 'COS' }, { id: 'b2', name: 'Settled PM2', server: { name: 'sc-hetzner' } }] }
     }
+    if (args[1] === 'item') return { counts: { done: 4, needs_you: 2, in_progress: 1 } }
     if (cmd === 'agent list') return { agents: [{ orcaSessionId: home, state: 'working', updatedAt: 5 }] }
     if (deleted) throw new Error('No bot named b1')
     if (cmd === 'bot chats --bot b1') {
@@ -117,7 +118,8 @@ test('bot keys open the current Home chat or one exact chat, and say why when th
     await settle()
     let state: any = await worker.request('micro.getState')
     assert.deepEqual(state.bots.map((b: any) => [b.name, b.server, b.chats.length]), [['COS', null, 1], ['Settled PM2', 'sc-hetzner', 0]])
-    assert.deepEqual([state.slots[0].workspaceName, state.slots[0].phase], ['COS', 'thinking'])
+    assert.deepEqual([state.slots[0].workspaceName, state.slots[0].phase, state.slots[0].working], ['COS', 'bot_needs_you', true])
+    assert.equal(state.slots[0].tasks, '2 need you, 1 in progress · chat is working')
     assert.equal(state.slots[1].title, 'Gifts')
     // Unpinned keys still fill with project agents.
     assert.equal(state.slots[2].agentId, 'sess-2')
@@ -138,13 +140,69 @@ test('bot keys open the current Home chat or one exact chat, and say why when th
     deleted = true
     state = await worker.request('micro.focusSlot', { index: 0 })
     assert.equal(state.botError.slot, 0)
-    assert.match(state.botError.message, /not on this Mac any more/)
+    assert.match(state.botError.message, /bot no longer exists/)
     assert.equal(opened.length, 2)
     assert.deepEqual(worker.refusals, [])
   } finally {
     cli.run = realRun
     await worker.deactivate()
   }
+})
+
+test('a bot on a paired server opens by link, shows its tasks, and turns unknown when the server is down', async () => {
+  const real = { ...cli }
+  const links: string[] = []
+  let down = false
+  let listed = true
+  cli.openLink = async (url: string) => void links.push(url)
+  cli.run = async (args: string[]) => {
+    const cmd = args.join(' ')
+    if (cmd === 'bot list') {
+      return { bots: listed ? [{ id: 'r1', name: 'BIY PM', server: { name: 'hz' } }] : [], unreachable: down ? [{ name: 'hz' }] : [] }
+    }
+    if (cmd === 'agent list') return { agents: [] }
+    if (!cmd.endsWith('--environment hz')) throw new Error('No bot named r1')
+    if (down) throw new Error('unreachable')
+    if (args[1] === 'item') return { counts: { waiting: 1, done: 3 } }
+    if (args[0] === 'agent') return { agents: [{ orcaSessionId: 'h1', state: 'working' }] }
+    return { chats: [{ id: 'h1', home: true }] }
+  }
+  const host = mockHost({ results: { ...RESULTS, 'notifications.show': { delivered: true } } })
+  const worker = await mountWorker(main, { host })
+  const settle = () => new Promise((r) => setTimeout(r, 20))
+  try {
+    await worker.request('micro.setSlotPin', { index: 0, agentId: 'bot:r1' })
+    await settle()
+    let state: any = await worker.request('micro.getState')
+    assert.deepEqual([state.slots[0].phase, state.slots[0].tasks], ['bot_waiting', '1 waiting · chat is working'])
+
+    await worker.request('micro.simulateKey', { logicalKey: 'agent_0' })
+    await settle()
+    assert.deepEqual(links, ['orca://bot/r1'])
+
+    down = true
+    listed = false
+    await worker.request('micro.refresh')
+    await settle()
+    state = await worker.request('micro.focusSlot', { index: 0 })
+    assert.deepEqual([state.slots[0].workspaceName, state.slots[0].phase], ['BIY PM', 'bot_unknown'])
+    assert.match(state.botError.message, /cannot reach hz/)
+    assert.equal(links.length, 1)
+  } finally {
+    Object.assign(cli, real)
+    await worker.deactivate()
+  }
+})
+
+test('bot tasks pick one color and spell out the counts', () => {
+  const phase = (counts: any, state = '') => describeBotWork(counts, state).phase
+  assert.equal(phase({ needs_you: 1, in_progress: 2 }), 'bot_needs_you')
+  assert.equal(phase({ in_progress: 1, planned: 2 }), 'bot_in_progress')
+  assert.equal(phase({ planned: 2 }), 'bot_waiting')
+  assert.equal(phase({ done: 9, canceled: 1 }), 'bot_none')
+  assert.equal(phase(null), 'bot_unknown')
+  assert.equal(phase({}, 'blocked'), 'bot_needs_you')
+  assert.equal(describeBotWork({ needs_you: 1, planned: 2 }, '').tasks, '1 needs you, 2 planned')
 })
 
 test('patchConfig preserves concurrent disk writes and loadConfig defaults without AGY', () => {
