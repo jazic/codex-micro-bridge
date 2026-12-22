@@ -132,6 +132,13 @@ test('bot keys open the current Home chat or one exact chat, and say why when th
     await settle()
     assert.deepEqual(opened, ['home-2', 'c1'])
 
+    // The joystick steps through bot keys too; it only moves the selection, it opens nothing.
+    await worker.request('micro.saveConfig', { patch: { keyBindings: { stick_up: { action: 'slot_prev' }, stick_down: { action: 'slot_next' } } } })
+    await pin(2, 'bot:b2')
+    const step = async (logicalKey: string) => ((await worker.request('micro.simulateKey', { logicalKey })) as any).focusedSlotIndex
+    assert.deepEqual([await step('stick_up'), await step('stick_down'), await step('stick_down')], [0, 1, 2])
+    assert.equal(opened.length, 2)
+
     await pin(1, 'botchat:b1:gone')
     state = await worker.request('micro.focusSlot', { index: 1 })
     assert.equal(state.botError.slot, 1)

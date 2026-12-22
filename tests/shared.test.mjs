@@ -39,6 +39,27 @@ test('protocol: bot task colors are solid and pulse only while the chat works', 
   assert.deepEqual([led('bot_none', true).b, led('bot_none', true).e], [0.3, protocol.LED_EFFECT.BREATH]);
 });
 
+test('protocol: one joystick push acts once, however it jitters', () => {
+  // Feeds raw device messages; returns the times that triggered an action.
+  const replay = (events) => {
+    const isNewPush = protocol.createStickLatch();
+    return events
+      .filter(([at, d, a = 0]) => isNewPush(protocol.parseDeviceRpcMessage({ method: 'v.oai.rad', params: { a, d } }), at))
+      .map(([at]) => at);
+  };
+  // Timings from a real push right: 14:29:43.021 to .245.
+  const burst = [[21, 0.5], [43, 0.9], [67, 1], [98, 1], [223, 0.8], [245, 0.4]];
+  assert.deepEqual(replay([...burst, [260, 0]]), [21]);
+  // The same push if the stick touches the centre and springs back.
+  assert.deepEqual(replay([...burst.slice(0, 4), [120, 0], ...burst.slice(4), [260, 0]]), [21]);
+  // Wobble around the press level, a spring-back to the other side, and a long silent hold.
+  assert.deepEqual(replay([[0, 0.5], [20, 0.3], [40, 0.5], [60, 0], [90, 0.5, 0.5], [110, 0]]), [0]);
+  assert.deepEqual(replay([[0, 1], [4000, 0.6], [4020, 0]]), [0]);
+  // A second tap half a second later counts, and a lost centre report does not kill the stick.
+  assert.deepEqual(replay([[0, 1], [180, 0], [544, 1], [700, 0]]), [0, 544]);
+  assert.deepEqual(replay([[0, 1], [6000, 1]]), [0, 6000]);
+});
+
 test('protocol: LED palettes, ambient selection, RPC requests and parsing', () => {
   assert.equal(protocol.LED_EFFECT.OFF, 0);
   assert.equal(protocol.styleForPhase('thinking', 'high').effect, protocol.LED_EFFECT.BREATH);
@@ -119,7 +140,7 @@ test('protocol: LED palettes, ambient selection, RPC requests and parsing', () =
   );
   assert.deepEqual(
     protocol.parseDeviceRpcMessage({ method: 'v.oai.rad', params: { d: 0.1 } }),
-    { kind: 'stick_release' }
+    { kind: 'stick_release', distance: 0.1 }
   );
   assert.equal(
     protocol.parseDeviceRpcMessage({ method: 'v.oai.rad', params: { a: 0, d: 1 } }).logicalKey,
@@ -351,6 +372,13 @@ test('actions: shortcut parsing and shared executor preserve host behavior', asy
   agyHost.executeBinding({ action: 'switch_host' });
   agyHost.executeBinding({ action: 'focus_codex' });
   assert.deepEqual(agyHostCalls, [['focusOrca'], ['switchHost'], ['focusCodex']]);
+});
+
+test('actions: toggle left sidebar sends Cmd+B', async () => {
+  const sent = [];
+  new OrcaActionExecutor((cmd) => sent.push(cmd), {}).executeBinding({ action: 'toggle_left_sidebar' });
+  await waitFor(() => sent.length);
+  assert.deepEqual(sent, [{ cmd: 'keystroke', ...parseShortcutString('cmd+b') }]);
 });
 
 test('owner coordinator: registers peers, hands over, watches disk, and unregisters', async (t) => {

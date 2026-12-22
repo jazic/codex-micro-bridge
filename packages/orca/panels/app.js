@@ -284,20 +284,24 @@
       if (cell.kind === 'stick') {
         const stickBox = document.createElement('div');
         stickBox.className = 'codex-stick-cell';
-        stickBox.innerHTML = `
-          <span class="codex-stick-label up">JU</span>
-          <span class="codex-stick-label down">JD</span>
-          <span class="codex-stick-label left">JL</span>
-          <span class="codex-stick-label right">JR</span>`;
-        const puck = document.createElement('button');
-        puck.type = 'button';
+        const puck = document.createElement('span');
         puck.className = 'stick-puck';
-        if (['stick_up', 'stick_down', 'stick_left', 'stick_right'].includes(selectedLogical)) {
-          puck.classList.add('selected');
-        }
-        puck.title = 'Joystick JU / JD / JL / JR (click to configure)';
-        puck.addEventListener('click', () => selectKey('stick_up', null, 'Joystick · JU (Up)'));
         stickBox.appendChild(puck);
+        for (const [dir, code] of [['up', 'JU'], ['left', 'JL'], ['right', 'JR'], ['down', 'JD']]) {
+          const key = `stick_${dir}`;
+          const name = dir[0].toUpperCase() + dir.slice(1);
+          const zone = document.createElement('button');
+          zone.type = 'button';
+          zone.className = `codex-stick-zone ${dir}`;
+          if (selectedLogical === key) zone.classList.add('selected');
+          if (isLivePressed(key)) zone.classList.add('live-press');
+          zone.textContent = code;
+          zone.title = `Joystick ${name} · ${actionShort(key)}`;
+          zone.setAttribute('aria-label', zone.title);
+          zone.setAttribute('aria-pressed', String(selectedLogical === key));
+          zone.addEventListener('click', () => selectKey(key, null, `Joystick · ${code} (${name})`));
+          stickBox.appendChild(zone);
+        }
         host.appendChild(stickBox);
         continue;
       }
@@ -540,8 +544,12 @@
     $('pad-made90').hidden = view !== 'made90';
     $('pad-codex').hidden = view !== 'codex_micro';
 
+    // The pad is rebuilt on every refresh; put keyboard focus back on the same key.
+    const pad = $(view === 'made90' ? 'pad-made90' : 'pad-codex');
+    const focusedIdx = [...pad.querySelectorAll('button')].indexOf(document.activeElement);
     if (view === 'made90') renderMade90Pad();
     else renderCodexPad();
+    pad.querySelectorAll('button')[focusedIdx]?.focus({ preventScroll: true });
 
     const ev = appState?.lastKeyEvent;
     const banner = $('raw-learn-banner');

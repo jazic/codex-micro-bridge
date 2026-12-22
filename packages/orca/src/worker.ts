@@ -31,6 +31,7 @@ import {
   buildRgbCfgRequest,
   buildThStatusRequest,
   createAmbientTargetPicker,
+  createStickLatch,
   paletteForPreset,
   parseDeviceRpcMessage,
   pickAmbientTargetSlot,
@@ -442,6 +443,7 @@ function updateStatusBar(): void {
     .catch(() => {})
 }
 
+const isNewStickPush = createStickLatch()
 const ambientPicker = createAmbientTargetPicker({ holdMs: 1400 })
 let ambientHoldTimer: any = null
 
@@ -879,9 +881,18 @@ function handleHardwareMessage(msg: any): void {
       postState()
       return
     }
+    if (parsed.kind === 'stick_release') {
+      isNewStickPush(parsed)
+      return
+    }
     if (parsed.kind === 'key_press' || parsed.kind === 'stick_dir') {
       if (ownerCoord && !ownerCoord.isOwner()) return
       markActivity()
+      // Holding the stick keeps scrolling; every other action runs once per push.
+      if (parsed.kind === 'stick_dir' && !isNewStickPush(parsed)) {
+        const action = config.keyBindings?.[parsed.logicalKey || '']?.action
+        if (action !== 'scroll_up' && action !== 'scroll_down') return
+      }
       const logicalKey = parsed.logicalKey || null
       lastKeyEvent = { logicalKey, rawKey: String(parsed.rawKey || ''), at: Date.now() }
       if (!logicalKey && learnTargetLogical && parsed.rawKey) {
@@ -900,7 +911,7 @@ function handleHardwareMessage(msg: any): void {
         learnTargetLogical = null
       } else if (logicalKey) {
         const res = executeLogicalKey(logicalKey)
-        log(`key ${parsed.rawKey} -> ${logicalKey}: ${JSON.stringify(res)}`)
+        log(`key ${parsed.rawKey} -> ${logicalKey}: ${JSON.stringify(res)}${parsed.kind === 'stick_dir' ? ` distance=${parsed.distance}` : ''}`)
       }
       postState()
       return
