@@ -4,6 +4,7 @@ Hardware bridge plugin for Orca supporting **Work Louder Codex Micro** and **Mel
 
 - **Hardware Layer (macOS + Windows)**: macOS uses `native/codex-micro-hid` (IOHID + `CGEvent` + `NSWorkspace`), Windows uses pure-Go cross-compiled `native/codex-micro-hid.exe` (Win32 `hid.dll`/`setupapi.dll` + `SendInput` + foreground window tracking), `src/device-protocol.mjs` (6-slot LED / lightbox / key encoding), and `src/config.mjs` (standalone config stored at `~/.config/codex-micro-orca/config.json` with atomic read-modify-write merges).
 - **Status Source**: The worker reads agents across all workspaces via `workspace.list` + `agents.list`, mapping them into 6 slots: `working → thinking`, `blocked/waiting → awaiting`, `done → done (clears unread once focused)`, combined with live `agent.status.changed` events and a 5-second fallback poll.
+- **Bot Keys**: In the panel, select A1–A6 and use **Key Opens** to pick a project thread, a bot (opens its current Home chat, looked up on each press) or one bot chat. One press opens it, and the key LED shows that chat's status. This uses the `orca bot` CLI, since the plugin API cannot open bot chats. Bots on paired servers are listed but disabled: Orca cannot focus their chats from this Mac.
 - **Interactive Panel UI** (`panels/index.html` + `panels/app.js`, plus native TSX panel in `src/panel.tsx`): Displays the MADE90 SuperDock & 2u `+`/`Enter`/`0` keys (or Codex Micro 4×4 layout), pulses live hardware key presses, shows 6-slot LED states, and lets you focus, pin, and remap keys directly.
 
 ## Dual-IDE Coexistence (Optional)
@@ -27,6 +28,7 @@ This plugin uses `trusted-worker` execution (runs a Node worker as your user) an
 - `workspace:read` / `workspace:write`: List, open, and focus workspaces
 - `terminal:send`: Send text and Enter to terminal agents
 - `agent:launch`: Launch a matching agent when starting a new conversation
+- `notifications:show`: Say why a bot key could not open its chat
 - `storage:own`: Persist focused slot, pinned slots, and acknowledged states
 
 The worker also spawns `native/codex-micro-hid` from the plugin directory (or its local cache) and reads/writes `~/.config/codex-micro-orca/config.json` and `~/.config/codex-micro/owner.json`. On macOS, **Input Monitoring** (and **Accessibility** for synthetic keystrokes) must be granted in System Settings → Privacy & Security.

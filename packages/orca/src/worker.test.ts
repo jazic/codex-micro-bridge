@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process'
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import { DEFAULT_MADE90_MAP, loadConfig, patchConfig, saveConfig } from './config.mjs'
 import { parseShortcutString } from './actions.mjs'
+import { cli } from './bots'
 import { createOwnerCoordinator } from './owner.mjs'
 import * as main from './worker'
 
@@ -79,6 +80,71 @@ test('maps Orca agent states to slots and manages config in memory', async () =>
 
   assert.deepEqual(worker.refusals, [])
   await worker.deactivate()
+})
+
+test('bot keys open the current Home chat or one exact chat, and say why when they cannot', async () => {
+  const realRun = cli.run
+  const opened: string[] = []
+  let home = 'home-1'
+  let deleted = false
+  cli.run = async (args: string[]) => {
+    const cmd = args.join(' ')
+    if (cmd === 'bot list') {
+      return { bots: [{ id: 'b1', name: 'COS' }, { id: 'b2', name: 'Settled PM2', server: { name: 'sc-hetzner' } }] }
+    }
+    if (cmd === 'agent list') return { agents: [{ orcaSessionId: home, state: 'working', updatedAt: 5 }] }
+    if (deleted) throw new Error('No bot named b1')
+    if (cmd === 'bot chats --bot b1') {
+      return { chats: [{ id: home, title: 'Home', home: true }, { id: 'c1', title: 'Gifts', home: false }] }
+    }
+    if (args[2] === 'open') {
+      if (args[3] === 'gone') throw new Error('COS has no chat gone. `orca bot chats --bot COS --all` lists them.')
+      assert.deepEqual(args.slice(4), ['--bot', 'b1', '--focus'])
+      opened.push(args[3])
+      return { focused: true }
+    }
+    throw new Error(`unexpected: ${cmd}`)
+  }
+  const host = mockHost({ results: { ...RESULTS, 'notifications.show': { delivered: true } } })
+  const worker = await mountWorker(main, { host })
+  const settle = () => new Promise((r) => setTimeout(r, 20))
+  const pin = (index: number, agentId: string) => worker.request('micro.setSlotPin', { index, agentId })
+  try {
+    await worker.request('micro.getState')
+    await settle()
+    await pin(0, 'bot:b1')
+    await pin(1, 'botchat:b1:c1')
+    await settle()
+    let state: any = await worker.request('micro.getState')
+    assert.deepEqual(state.bots.map((b: any) => [b.name, b.server, b.chats.length]), [['COS', null, 1], ['Settled PM2', 'sc-hetzner', 0]])
+    assert.deepEqual([state.slots[0].workspaceName, state.slots[0].phase], ['COS', 'thinking'])
+    assert.equal(state.slots[1].title, 'Gifts')
+    // Unpinned keys still fill with project agents.
+    assert.equal(state.slots[2].agentId, 'sess-2')
+
+    // One press opens; a Home chat replaced since the last refresh is still found.
+    home = 'home-2'
+    await worker.request('micro.simulateKey', { logicalKey: 'agent_0' })
+    await settle()
+    await worker.request('micro.simulateKey', { logicalKey: 'agent_1' })
+    await settle()
+    assert.deepEqual(opened, ['home-2', 'c1'])
+
+    await pin(1, 'botchat:b1:gone')
+    state = await worker.request('micro.focusSlot', { index: 1 })
+    assert.equal(state.botError.slot, 1)
+    assert.match(state.botError.message, /chat no longer exists/)
+
+    deleted = true
+    state = await worker.request('micro.focusSlot', { index: 0 })
+    assert.equal(state.botError.slot, 0)
+    assert.match(state.botError.message, /not on this Mac any more/)
+    assert.equal(opened.length, 2)
+    assert.deepEqual(worker.refusals, [])
+  } finally {
+    cli.run = realRun
+    await worker.deactivate()
+  }
 })
 
 test('patchConfig preserves concurrent disk writes and loadConfig defaults without AGY', () => {

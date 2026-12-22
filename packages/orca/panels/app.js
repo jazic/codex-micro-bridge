@@ -643,7 +643,8 @@
       const agentSel = $('insp-slot-agent');
       const avail = appState?.availableAgents || [];
       const pinnedId = slotMeta?.pinned ? (slotMeta.agentId || '') : '';
-      const agentSig = `${selectedLogical}|${pinnedId}|${avail.map((a) => `${a.id}:${a.title}:${a.phase}`).join('|')}`;
+      const bots = appState?.bots || [];
+      const agentSig = `${selectedLogical}|${pinnedId}|${JSON.stringify(bots)}|${avail.map((a) => `${a.id}:${a.title}:${a.phase}`).join('|')}`;
       if ((keyChanged || agentSig !== lastAgentListSig) && document.activeElement !== agentSel) {
         lastAgentListSig = agentSig;
         agentSel.innerHTML = '';
@@ -653,13 +654,31 @@
         agentSel.appendChild(emptyOpt);
 
         const seenIds = new Set();
-        for (const a of avail) {
-          seenIds.add(a.id);
-          const opt = document.createElement('option');
-          opt.value = a.id;
-          const ws = a.workspaceName ? `[${a.workspaceName}] ` : '';
-          opt.textContent = `${ws}${a.title} · ${a.phaseLabel}`;
-          agentSel.appendChild(opt);
+        const addGroup = (label, items) => {
+          if (!items.length) return;
+          const group = document.createElement('optgroup');
+          group.label = label;
+          for (const { id, text, disabled } of items) {
+            seenIds.add(id);
+            const opt = document.createElement('option');
+            opt.value = id;
+            opt.textContent = text;
+            opt.disabled = Boolean(disabled);
+            group.appendChild(opt);
+          }
+          agentSel.appendChild(group);
+        };
+        addGroup('Project threads', avail.map((a) => ({
+          id: a.id,
+          text: `${a.workspaceName ? `[${a.workspaceName}] ` : ''}${a.title} · ${a.phaseLabel}`,
+        })));
+        addGroup('Bots (opens the current Home chat)', bots.map((b) => ({
+          id: `bot:${b.id}`,
+          text: b.server ? `${b.name} · on ${b.server}, cannot be opened from a key` : b.name,
+          disabled: b.server,
+        })));
+        for (const b of bots) {
+          addGroup(`Bot chats: ${b.name}`, b.chats.map((c) => ({ id: `botchat:${b.id}:${c.id}`, text: c.title })));
         }
         if (pinnedId && !seenIds.has(pinnedId)) {
           const fallbackOpt = document.createElement('option');
@@ -671,7 +690,10 @@
       }
     }
 
-    $('insp-sub').textContent = slotMeta?.agentId
+    const botError = isAgentSlot && appState?.botError?.slot === slotMeta?.slot ? appState.botError.message : '';
+    $('insp-sub').textContent = botError
+      ? `Could not open: ${botError}`
+      : slotMeta?.agentId
       ? `Assigned: ${slotMeta.workspaceName ? `${slotMeta.workspaceName} / ` : ''}${slotMeta.title} (${slotMeta.phaseLabel}${slotMeta.pinned ? ' · Pinned' : ''})`
       : `Codex Micro Role: ${LOGICAL_ROLE_META[selectedLogical]?.label || selectedLogical}`;
   }
