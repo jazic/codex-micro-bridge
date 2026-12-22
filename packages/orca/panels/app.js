@@ -639,11 +639,13 @@
     }
 
     $('insp-slot-agent-wrap').hidden = !isAgentSlot;
+    $('bot-legend').hidden = !slotMeta?.tasks;
     if (isAgentSlot) {
       const agentSel = $('insp-slot-agent');
       const avail = appState?.availableAgents || [];
       const pinnedId = slotMeta?.pinned ? (slotMeta.agentId || '') : '';
-      const agentSig = `${selectedLogical}|${pinnedId}|${avail.map((a) => `${a.id}:${a.title}:${a.phase}`).join('|')}`;
+      const bots = appState?.bots || [];
+      const agentSig = `${selectedLogical}|${pinnedId}|${JSON.stringify(bots)}|${avail.map((a) => `${a.id}:${a.title}:${a.phase}`).join('|')}`;
       if ((keyChanged || agentSig !== lastAgentListSig) && document.activeElement !== agentSel) {
         lastAgentListSig = agentSig;
         agentSel.innerHTML = '';
@@ -653,13 +655,29 @@
         agentSel.appendChild(emptyOpt);
 
         const seenIds = new Set();
-        for (const a of avail) {
-          seenIds.add(a.id);
-          const opt = document.createElement('option');
-          opt.value = a.id;
-          const ws = a.workspaceName ? `[${a.workspaceName}] ` : '';
-          opt.textContent = `${ws}${a.title} · ${a.phaseLabel}`;
-          agentSel.appendChild(opt);
+        const addGroup = (label, items) => {
+          if (!items.length) return;
+          const group = document.createElement('optgroup');
+          group.label = label;
+          for (const { id, text } of items) {
+            seenIds.add(id);
+            const opt = document.createElement('option');
+            opt.value = id;
+            opt.textContent = text;
+            group.appendChild(opt);
+          }
+          agentSel.appendChild(group);
+        };
+        addGroup('Project threads', avail.map((a) => ({
+          id: a.id,
+          text: `${a.workspaceName ? `[${a.workspaceName}] ` : ''}${a.title} · ${a.phaseLabel}`,
+        })));
+        addGroup('Bots (opens the current Home chat)', bots.map((b) => ({
+          id: `bot:${b.id}`,
+          text: b.server ? `${b.name} · on ${b.server}` : b.name,
+        })));
+        for (const b of bots) {
+          addGroup(`Bot chats: ${b.name}`, b.chats.map((c) => ({ id: `botchat:${b.id}:${c.id}`, text: c.title })));
         }
         if (pinnedId && !seenIds.has(pinnedId)) {
           const fallbackOpt = document.createElement('option');
@@ -671,15 +689,18 @@
       }
     }
 
-    $('insp-sub').textContent = slotMeta?.agentId
-      ? `Assigned: ${slotMeta.workspaceName ? `${slotMeta.workspaceName} / ` : ''}${slotMeta.title} (${slotMeta.phaseLabel}${slotMeta.pinned ? ' · Pinned' : ''})`
+    const botError = isAgentSlot && appState?.botError?.slot === slotMeta?.slot ? appState.botError.message : '';
+    $('insp-sub').textContent = botError
+      ? `Could not open: ${botError}`
+      : slotMeta?.agentId
+      ? `Assigned: ${slotMeta.workspaceName ? `${slotMeta.workspaceName} / ` : ''}${slotMeta.title} (${slotMeta.tasks || slotMeta.phaseLabel}${slotMeta.pinned ? ' · Pinned' : ''})`
       : `Codex Micro Role: ${LOGICAL_ROLE_META[selectedLogical]?.label || selectedLogical}`;
   }
 
   function renderDiagnostics() {
     const pal = appState?.phasePalette;
     if (pal) {
-      for (const dot of document.querySelectorAll('#led-legend .led-dot[data-phase]')) {
+      for (const dot of document.querySelectorAll('.led-legend .led-dot[data-phase]')) {
         const p = dot.getAttribute('data-phase');
         if (pal[p]?.hex) dot.style.backgroundColor = pal[p].hex;
       }

@@ -57,6 +57,19 @@ export interface MicroSlot {
   unread: boolean
   focused: boolean
   pinned: boolean
+  /** Bot keys: the bot's chat is working, shown as a pulse over the task color. */
+  working?: boolean
+  /** Bot keys: open task counts in words. */
+  tasks?: string
+}
+
+export interface MicroBot {
+  id: string
+  name: string
+  /** Paired server the bot lives on; null for this Mac. Only its Home chat can be opened from here. */
+  server: string | null
+  homeChatId: string | null
+  chats: { id: string; title: string }[]
 }
 
 export interface MicroUpdateCheckResult {
@@ -92,6 +105,9 @@ export interface MicroState {
   actionCatalog?: { id: string; label: string; short: string }[]
   phasePalette?: Record<string, { hex: string; label: string }>
   availableAgents?: { id: string; title: string; workspaceName: string; phase: string; phaseLabel: string; updatedAt: number }[]
+  bots?: MicroBot[]
+  /** Why the last bot key press did not open its chat. */
+  botError?: { slot: number; message: string } | null
   rpcLogs?: { dir: string; summary: string; at: number }[]
   lastKeyEvent: { logicalKey: string | null; rawKey: string; at: number } | null
   slots: MicroSlot[]

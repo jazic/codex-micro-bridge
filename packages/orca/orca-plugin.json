@@ -65,6 +65,9 @@
       "kind": "agent:launch"
     },
     {
+      "kind": "notifications:show"
+    },
+    {
       "kind": "storage:own"
     }
   ],

@@ -31,6 +31,14 @@ async function waitFor(check, timeoutMs = 1500) {
   return check();
 }
 
+test('protocol: bot task colors are solid and pulse only while the chat works', () => {
+  const led = (phase, working) => protocol.buildThStatusRequest(1, [{ slot: 0, agentId: 'bot:b', phase, working }], 100, false).params[0];
+  assert.deepEqual([led('bot_needs_you').c, led('bot_needs_you').e], [0xFF5500, protocol.LED_EFFECT.SOLID]);
+  assert.equal(led('bot_in_progress', true).e, protocol.LED_EFFECT.BREATH);
+  assert.equal(led('bot_none').b, 0);
+  assert.deepEqual([led('bot_none', true).b, led('bot_none', true).e], [0.3, protocol.LED_EFFECT.BREATH]);
+});
+
 test('protocol: LED palettes, ambient selection, RPC requests and parsing', () => {
   assert.equal(protocol.LED_EFFECT.OFF, 0);
   assert.equal(protocol.styleForPhase('thinking', 'high').effect, protocol.LED_EFFECT.BREATH);
