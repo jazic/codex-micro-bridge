@@ -31,7 +31,7 @@ const RESULTS = {
     agents: [
       {
         terminalId: 'term-1',
-        title: 'Claude 修 bug',
+        title: 'Claude fix bug',
         agent: 'claude',
         state: 'blocked',
         stateStartedAt: 1000,
@@ -39,7 +39,7 @@ const RESULTS = {
       },
       {
         terminalId: null,
-        title: 'OpenCode 聊天',
+        title: 'OpenCode chat',
         agent: 'opencode',
         state: 'working',
         stateStartedAt: 2000,

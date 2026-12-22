@@ -39,28 +39,28 @@ const updateCheckAtom = atom<{ checking: boolean; text: string; releaseUrl: stri
 )
 
 async function checkForUpdate(): Promise<void> {
-  set(updateCheckAtom, { checking: true, text: '正在检查更新…', releaseUrl: '' })
+  set(updateCheckAtom, { checking: true, text: 'Checking for updates…', releaseUrl: '' })
   try {
     const res: any = await plugin.request('micro.checkUpdate', {})
     if (res?.ok) {
       if (res.hasUpdate) {
         set(updateCheckAtom, {
           checking: false,
-          text: `发现新版本 v${res.latestVersion}（当前 v${res.currentVersion}）`,
+          text: `Update available: v${res.latestVersion} (current: v${res.currentVersion})`,
           releaseUrl: res.releaseUrl || ''
         })
       } else {
         set(updateCheckAtom, {
           checking: false,
-          text: `已是最新版本（v${res.currentVersion}）`,
+          text: `Up to date (v${res.currentVersion})`,
           releaseUrl: ''
         })
       }
     } else {
-      set(updateCheckAtom, { checking: false, text: `检查失败：${res?.error || '网络异常'}`, releaseUrl: '' })
+      set(updateCheckAtom, { checking: false, text: `Check failed: ${res?.error || 'Network error'}`, releaseUrl: '' })
     }
   } catch (err: any) {
-    set(updateCheckAtom, { checking: false, text: `检查失败：${err?.message || '网络异常'}`, releaseUrl: '' })
+    set(updateCheckAtom, { checking: false, text: `Check failed: ${err?.message || 'Network error'}`, releaseUrl: '' })
   }
 }
 
@@ -195,67 +195,67 @@ function phaseTone(phase: string): Tone {
 }
 
 const ACTION_OPTIONS = [
-  { value: 'focus_orca', label: '唤起 Orca' },
-  { value: 'switch_host', label: '切换 Orca ↔ AGY（交接键盘）' },
-  { value: 'focus_agy', label: '唤起 Antigravity（交接键盘）' },
-  { value: 'focus_codex', label: '唤起 ChatGPT / Codex（让出键盘）' },
-  { value: 'new_conversation', label: '新建对话 (Cmd+N)' },
-  { value: 'toggle_panel', label: '切换侧栏 (Cmd+L)' },
-  { value: 'approve', label: '确认 / 发送 (Enter)' },
-  { value: 'reject_or_stop', label: '取消 / 中断 (Esc)' },
-  { value: 'dictation', label: '语音听写 (Fn×2 / F5)' },
-  { value: 'slash_plan', label: '/plan（规划模式）' },
-  { value: 'slash_compact', label: '/compact（压缩上下文）' },
-  { value: 'slash_review', label: '/review（代码评审）' },
-  { value: 'slash_clear', label: '/clear（清空会话）' },
-  { value: 'slot_prev', label: '上一智能体槽位' },
-  { value: 'slot_next', label: '下一智能体槽位' },
-  { value: 'scroll_up', label: '向上滚动' },
-  { value: 'scroll_down', label: '向下滚动' },
-  { value: 'custom_text', label: '自定义文本/指令' },
-  { value: 'custom_shortcut', label: '自定义快捷键' },
-  { value: 'none', label: '未绑定' }
+  { value: 'focus_orca', label: 'Focus Orca' },
+  { value: 'switch_host', label: 'Switch Orca ↔ AGY (Hand Over Keyboard)' },
+  { value: 'focus_agy', label: 'Focus Antigravity (Hand Over Keyboard)' },
+  { value: 'focus_codex', label: 'Focus ChatGPT / Codex (Yield Keyboard)' },
+  { value: 'new_conversation', label: 'New Conversation (Cmd+N)' },
+  { value: 'toggle_panel', label: 'Toggle Side Panel (Cmd+L)' },
+  { value: 'approve', label: 'Approve / Send (Enter)' },
+  { value: 'reject_or_stop', label: 'Cancel / Stop (Esc)' },
+  { value: 'dictation', label: 'Voice Dictation (Fn×2 / F5)' },
+  { value: 'slash_plan', label: '/plan (Planning Mode)' },
+  { value: 'slash_compact', label: '/compact (Compact Context)' },
+  { value: 'slash_review', label: '/review (Code Review)' },
+  { value: 'slash_clear', label: '/clear (Clear Session)' },
+  { value: 'slot_prev', label: 'Previous Agent Slot' },
+  { value: 'slot_next', label: 'Next Agent Slot' },
+  { value: 'scroll_up', label: 'Scroll Up' },
+  { value: 'scroll_down', label: 'Scroll Down' },
+  { value: 'custom_text', label: 'Custom Text / Command' },
+  { value: 'custom_shortcut', label: 'Custom Shortcut' },
+  { value: 'none', label: 'Unbound' }
 ]
 
 const LOGICAL_META: Record<string, { label: string; badge: string }> = {
-  agent_0: { label: 'A1 · 智能体 1', badge: 'A1' },
-  agent_1: { label: 'A2 · 智能体 2', badge: 'A2' },
-  agent_2: { label: 'A3 · 智能体 3', badge: 'A3' },
-  agent_3: { label: 'A4 · 智能体 4', badge: 'A4' },
-  agent_4: { label: 'A5 · 智能体 5', badge: 'A5' },
-  agent_5: { label: 'A6 · 智能体 6', badge: 'A6' },
-  cmd_1: { label: 'C1 · 命令键 1', badge: 'C1' },
-  cmd_2: { label: 'C2 · 命令键 2', badge: 'C2' },
-  cmd_3: { label: 'C3 · 命令键 3', badge: 'C3' },
-  cmd_4: { label: 'C4 · 命令键 4', badge: 'C4' },
-  mic_wide: { label: 'C5 · 命令键 5 / 语音', badge: 'C5' },
-  mic_left: { label: 'C5 · 语音左键', badge: 'C5' },
-  mic_right: { label: 'C6 · 命令键 6', badge: 'C6' },
-  cmd_agy: { label: 'C7 · 命令键 7 (Orca)', badge: 'C7' },
-  dial_press: { label: 'D · 旋钮按压', badge: 'D' },
-  stick_up: { label: 'JU · 摇杆上', badge: 'JU' },
-  stick_down: { label: 'JD · 摇杆下', badge: 'JD' },
-  stick_left: { label: 'JL · 摇杆左', badge: 'JL' },
-  stick_right: { label: 'JR · 摇杆右', badge: 'JR' },
-  top_left: { label: '功能圆点', badge: '圆点' }
+  agent_0: { label: 'A1 · Agent 1', badge: 'A1' },
+  agent_1: { label: 'A2 · Agent 2', badge: 'A2' },
+  agent_2: { label: 'A3 · Agent 3', badge: 'A3' },
+  agent_3: { label: 'A4 · Agent 4', badge: 'A4' },
+  agent_4: { label: 'A5 · Agent 5', badge: 'A5' },
+  agent_5: { label: 'A6 · Agent 6', badge: 'A6' },
+  cmd_1: { label: 'C1 · Command Key 1', badge: 'C1' },
+  cmd_2: { label: 'C2 · Command Key 2', badge: 'C2' },
+  cmd_3: { label: 'C3 · Command Key 3', badge: 'C3' },
+  cmd_4: { label: 'C4 · Command Key 4', badge: 'C4' },
+  mic_wide: { label: 'C5 · Command Key 5 / Mic', badge: 'C5' },
+  mic_left: { label: 'C5 · Mic Left Key', badge: 'C5' },
+  mic_right: { label: 'C6 · Command Key 6', badge: 'C6' },
+  cmd_agy: { label: 'C7 · Command Key 7 (Orca)', badge: 'C7' },
+  dial_press: { label: 'D · Dial Press', badge: 'D' },
+  stick_up: { label: 'JU · Stick Up', badge: 'JU' },
+  stick_down: { label: 'JD · Stick Down', badge: 'JD' },
+  stick_left: { label: 'JL · Stick Left', badge: 'JL' },
+  stick_right: { label: 'JR · Stick Right', badge: 'JR' },
+  top_left: { label: 'Function Dot', badge: 'Dot' }
 }
 
 const LOGICAL_OPTIONS = [
   ...Object.entries(LOGICAL_META).map(([value, meta]) => ({ value, label: meta.label })),
-  { value: 'mode_switch', label: '切模式 (Fn+Num Lock)' },
-  { value: 'none', label: '未映射' }
+  { value: 'mode_switch', label: 'Switch Mode (Fn+Num Lock)' },
+  { value: 'none', label: 'Unmapped' }
 ]
 
 const ACTION_SHORT: Record<string, string> = {
   focus_orca: 'Orca',
-  switch_host: '切IDE',
+  switch_host: 'Switch IDE',
   focus_agy: 'AGY',
   focus_codex: 'Codex',
-  new_conversation: '新建',
-  toggle_panel: '侧栏',
-  approve: '确认',
-  reject_or_stop: '中断',
-  dictation: '听写',
+  new_conversation: 'New',
+  toggle_panel: 'Panel',
+  approve: 'Approve',
+  reject_or_stop: 'Stop',
+  dictation: 'Dictate',
   slash_plan: '/plan',
   slash_compact: '/cmp',
   slash_review: '/review',
@@ -268,24 +268,24 @@ const ACTION_SHORT: Record<string, string> = {
   slash_learn: '/learn',
   slash_browser: '/web',
   slash_schedule: '/cron',
-  slot_prev: '上槽',
-  slot_next: '下槽',
-  scroll_up: '上滚',
-  scroll_down: '下滚'
+  slot_prev: 'Prev',
+  slot_next: 'Next',
+  scroll_up: 'Up',
+  scroll_down: 'Down'
 }
 
 const PHASE_SHORT: Record<string, string> = {
-  thinking: '思考',
-  tool: '工具',
-  awaiting: '等待',
-  done: '完成',
-  error: '异常',
-  idle: '空闲',
-  unassigned: '待分配'
+  thinking: 'Thinking',
+  tool: 'Tool',
+  awaiting: 'Waiting',
+  done: 'Done',
+  error: 'Error',
+  idle: 'Idle',
+  unassigned: 'Empty'
 }
 
 const MADE90_CAPS: Record<string, string> = {
-  knob: 'D 旋钮',
+  knob: 'D Dial',
   num_lock: 'Num',
   num_div: '÷',
   num_mul: '×',
@@ -306,27 +306,27 @@ const MADE90_CAPS: Record<string, string> = {
 }
 
 function badgeFor(logicalKey: string): string {
-  if (!logicalKey || logicalKey === 'none') return '未映'
-  if (logicalKey === 'mode_switch') return '切模式'
+  if (!logicalKey || logicalKey === 'none') return 'None'
+  if (logicalKey === 'mode_switch') return 'Mode'
   return LOGICAL_META[logicalKey]?.badge || logicalKey
 }
 
 function actionShortFor(state: MicroState, logicalKey: string): string {
   if (logicalKey === 'mode_switch') return 'Fn+Num'
-  if (!logicalKey || logicalKey === 'none') return '未映射'
+  if (!logicalKey || logicalKey === 'none') return 'Unmapped'
   if (logicalKey.startsWith('agent_')) {
     const idx = Number(logicalKey.slice(6))
     const slot = Number.isInteger(idx) ? state.slots[idx] : undefined
-    return slot?.agentId ? PHASE_SHORT[slot.phase] || slot.phaseLabel : '待分配'
+    return slot?.agentId ? PHASE_SHORT[slot.phase] || slot.phaseLabel : 'Empty'
   }
   const binding: any = state.config.keyBindings[logicalKey]
-  if (!binding || binding.action === 'none') return '未绑定'
+  if (!binding || binding.action === 'none') return 'Unbound'
   if (binding.action === 'agent_slot') {
     const slot = state.slots[Number(binding.slot ?? logicalKey.slice(6) ?? 0)]
-    return slot?.agentId ? PHASE_SHORT[slot.phase] || slot.phaseLabel : '待分配'
+    return slot?.agentId ? PHASE_SHORT[slot.phase] || slot.phaseLabel : 'Empty'
   }
-  if (binding.action === 'custom_text') return String(binding.text || '').trim() || '文本'
-  if (binding.action === 'custom_shortcut') return String(binding.shortcut || '').trim() || '热键'
+  if (binding.action === 'custom_text') return String(binding.text || '').trim() || 'Text'
+  if (binding.action === 'custom_shortcut') return String(binding.shortcut || '').trim() || 'Hotkey'
   return ACTION_SHORT[binding.action] || binding.action
 }
 
@@ -411,14 +411,14 @@ function KeycapTile(props: {
 }
 
 function SlotRow({ slot }: { slot: MicroSlot }) {
-  const suffix = slot.state === 'blocked' ? ' · 等待处理' : slot.state === 'waiting' ? ' · 等待输入' : ''
+  const suffix = slot.state === 'blocked' ? ' · Needs attention' : slot.state === 'waiting' ? ' · Waiting for input' : ''
   return (
     <Box border={slot.focused ? 'accent' : true} padding="sm" radius="md" background={slot.focused ? 'card' : 'none'}>
       <Stack gap="xs">
         <Row justify="between">
           <Text weight="semibold">
             {slot.label}
-            {slot.focused ? ' · 当前' : ''}
+            {slot.focused ? ' · Focused' : ''}
           </Text>
           <Badge tone={phaseTone(slot.phase)}>
             {slot.phaseLabel}
@@ -429,16 +429,16 @@ function SlotRow({ slot }: { slot: MicroSlot }) {
         <Text muted size="xs">
           {slot.workspaceName || '—'}
           {slot.agentName ? ` · ${slot.agentName}` : ''}
-          {slot.kind ? ` · ${slot.kind === 'chat' ? 'Chat' : '终端'}` : ''}
+          {slot.kind ? ` · ${slot.kind === 'chat' ? 'Chat' : 'Terminal'}` : ''}
         </Text>
         <Row gap="sm">
           <Button size="sm" variant="ghost" disabled={!slot.agentId} onPress={() => focusSlot(slot.slot)}>
-            聚焦 {slot.label}
+            Focus {slot.label}
           </Button>
           <Button size="sm" variant="ghost" disabled={!slot.agentId} onPress={() => togglePin(slot.slot)}>
-            {slot.pinned ? '取消固定' : '固定到此槽'}
+            {slot.pinned ? 'Unpin' : 'Pin to Slot'}
           </Button>
-          {slot.unread ? <Badge tone="success">未读</Badge> : null}
+          {slot.unread ? <Badge tone="success">Unread</Badge> : null}
         </Row>
       </Stack>
     </Box>
@@ -456,7 +456,7 @@ export default function Panel() {
     return (
       <Stack gap="md">
         <Heading>Codex Micro</Heading>
-        <Text muted>加载中…</Text>
+        <Text muted>Loading…</Text>
       </Stack>
     )
   }
@@ -484,7 +484,7 @@ export default function Panel() {
   const renderMade90Tile = (phys: string, opts: { tall?: boolean; round?: boolean; width?: number | `${number}%` } = {}) => {
     const cap = MADE90_CAPS[phys] || phys
     if (phys === 'num_lock') {
-      return <KeycapTile key={phys} cap={cap} badge="切模式" actionText="Fn+Num" disabled width={opts.width} />
+      return <KeycapTile key={phys} cap={cap} badge="Mode" actionText="Fn+Num" disabled width={opts.width} />
     }
     const logical = physMap[phys] || 'none'
     const sIdx = logical.startsWith('agent_') ? Number(logical.slice(6)) : -1
@@ -516,10 +516,10 @@ export default function Panel() {
 
   const modeText =
     state.codexModeActive === null
-      ? '模式未知'
+      ? 'Mode unknown'
       : state.codexModeActive
-        ? 'Codex 模式'
-        : '标准模式（按 Fn+Num 切换）'
+        ? 'Codex Mode'
+        : 'Standard Mode (press Fn+Num to switch)'
 
   const deviceSummary = [
     state.deviceProduct || state.deviceKind || 'Codex Micro',
@@ -541,15 +541,15 @@ export default function Panel() {
         <Row justify="between" align="center">
           <Heading>Codex Micro</Heading>
           <Row gap="xs">
-            {batteryText ? <Badge tone="neutral">电量 {batteryText}</Badge> : null}
+            {batteryText ? <Badge tone="neutral">Battery {batteryText}</Badge> : null}
             {state.isHardwareOwner === false ? (
               <Badge tone="warning">
-                待机 · 归 {state.hardwareOwner === 'codex' ? 'ChatGPT' : 'AGY'}
+                Standby · Owned by {state.hardwareOwner === 'codex' ? 'ChatGPT' : 'AGY'}
               </Badge>
             ) : state.peerOnline || state.codexOnline ? (
-              <Badge tone="accent">归属 · Orca</Badge>
+              <Badge tone="accent">Owner · Orca</Badge>
             ) : null}
-            <Badge tone={state.connected ? 'success' : 'neutral'}>{state.connected ? '已连接' : '未连接'}</Badge>
+            <Badge tone={state.connected ? 'success' : 'neutral'}>{state.connected ? 'Connected' : 'Disconnected'}</Badge>
           </Row>
         </Row>
         <Text muted size="xs">
@@ -566,30 +566,30 @@ export default function Panel() {
           </Row>
           <Row gap="xs">
             <Button size="sm" variant="ghost" onPress={refresh}>
-              刷新
+              Refresh
             </Button>
             <Button size="sm" variant="ghost" onPress={testLed}>
-              测灯
+              Test LEDs
             </Button>
           </Row>
         </Row>
       </Stack>
 
       <Tabs label="Codex Micro" defaultValue="keyboard">
-        <Tab value="keyboard" label="键盘">
+        <Tab value="keyboard" label="Keyboard">
           <Stack gap="md">
             {liveEv ? (
               <Text size="xs" tone="accent">
-                实时按键：{liveEv.rawKey} → {liveEv.logicalKey ? badgeFor(liveEv.logicalKey) : '未映射'}
+                Live key: {liveEv.rawKey} → {liveEv.logicalKey ? badgeFor(liveEv.logicalKey) : 'Unmapped'}
               </Text>
             ) : null}
 
             {isMade90View ? (
               <Box border padding="sm" radius="lg" background="muted" gap="xs">
                 <Box direction="row" gap="xs">
-                  <KeycapTile cap="BTN A" badge="驱动" actionText="不可用" disabled width="25%" />
-                  <KeycapTile cap="BTN B" badge="驱动" actionText="不可用" disabled width="25%" />
-                  <KeycapTile cap="OPT I" badge="灯效" actionText="亮度" round disabled width="25%" />
+                  <KeycapTile cap="BTN A" badge="Driver" actionText="N/A" disabled width="25%" />
+                  <KeycapTile cap="BTN B" badge="Driver" actionText="N/A" disabled width="25%" />
+                  <KeycapTile cap="OPT I" badge="LED" actionText="Bright" round disabled width="25%" />
                   {renderMade90Tile('knob', { round: true, width: '25%' })}
                 </Box>
 
@@ -640,7 +640,7 @@ export default function Panel() {
                 <Box border padding="sm" radius="lg" background="muted" gap="xs">
                   <Box columns={4} gap="xs">
                     <KeycapTile
-                      cap="D 旋钮"
+                      cap="D Dial"
                       badge="D"
                       actionText={actionShortFor(state, 'dial_press')}
                       selected={inspectorLogical === 'dial_press'}
@@ -655,7 +655,7 @@ export default function Panel() {
                         <KeycapTile
                           key={k}
                           cap={`A${i + 1}`}
-                          badge={slot?.agentId ? slot.phaseLabel : '空'}
+                          badge={slot?.agentId ? slot.phaseLabel : 'Empty'}
                           actionText={actionShortFor(state, k)}
                           selected={inspectorLogical === k}
                           live={isLive(k)}
@@ -666,7 +666,7 @@ export default function Panel() {
                       )
                     })}
                     <KeycapTile
-                      cap="摇杆 J"
+                      cap="Stick J"
                       badge="JU"
                       actionText={actionShortFor(state, 'stick_up')}
                       selected={inspectorLogical === 'stick_up'}
@@ -684,7 +684,7 @@ export default function Panel() {
                         <KeycapTile
                           key={k}
                           cap={`A${i + 1}`}
-                          badge={slot?.agentId ? slot.phaseLabel : '空'}
+                          badge={slot?.agentId ? slot.phaseLabel : 'Empty'}
                           actionText={actionShortFor(state, k)}
                           selected={inspectorLogical === k}
                           live={isLive(k)}
@@ -704,7 +704,7 @@ export default function Panel() {
                   </Box>
 
                   <Box direction="row" gap="xs">
-                    <KeycapTile cap="圆点" actionText={actionShortFor(state, 'top_left')} selected={inspectorLogical === 'top_left'} live={isLive('top_left')} round width="25%" onPress={() => selectLogical('top_left')} />
+                    <KeycapTile cap="Dot" actionText={actionShortFor(state, 'top_left')} selected={inspectorLogical === 'top_left'} live={isLive('top_left')} round width="25%" onPress={() => selectLogical('top_left')} />
                     {cfg.splitMicKey ? (
                       <>
                         <KeycapTile cap="C5 🎤" actionText={actionShortFor(state, 'mic_left')} selected={inspectorLogical === 'mic_left'} live={isLive('mic_left')} width="25%" onPress={() => selectLogical('mic_left')} />
@@ -727,9 +727,9 @@ export default function Panel() {
             )}
 
             {unmappedRecent ? (
-              <Callout tone="warning" title={`检测到未映射的硬件键值「${unmappedRecent.rawKey}」`}>
+              <Callout tone="warning" title={`Detected unmapped hardware key "${unmappedRecent.rawKey}"`}>
                 <Button size="sm" onPress={() => learnRaw(inspectorLogical)}>
-                  绑定到当前选中键（{badgeFor(inspectorLogical)}）
+                  Bind to selected key ({badgeFor(inspectorLogical)})
                 </Button>
               </Callout>
             ) : null}
@@ -739,7 +739,7 @@ export default function Panel() {
                 <Text weight="semibold">{inspectorTitle}</Text>
                 {isMade90View && selPhys ? (
                   <Select
-                    label="逻辑键目标（该物理键对应的 Codex 逻辑键）"
+                    label="Logical Key Target (Codex key mapped to this physical key)"
                     value={physMap[selPhys] || 'none'}
                     options={LOGICAL_OPTIONS}
                     onChange={(v) => {
@@ -759,21 +759,21 @@ export default function Panel() {
                       <Badge tone={phaseTone(selectedSlot.phase)}>{selectedSlot.phaseLabel}</Badge>
                     </Row>
                     <Text muted size="xs">
-                      {selectedSlot.workspaceName || '未分配 workspace'}
+                      {selectedSlot.workspaceName || 'Unassigned workspace'}
                       {selectedSlot.agentName ? ` · ${selectedSlot.agentName}` : ''}
                     </Text>
                     <Row gap="xs">
                       <Button size="sm" disabled={!selectedSlot.agentId} onPress={() => focusSlot(selectedSlot.slot)}>
-                        聚焦 {selectedSlot.label}
+                        Focus {selectedSlot.label}
                       </Button>
                       <Button size="sm" variant="outline" disabled={!selectedSlot.agentId} onPress={() => togglePin(selectedSlot.slot)}>
-                        {selectedSlot.pinned ? '取消固定' : '固定到此槽'}
+                        {selectedSlot.pinned ? 'Unpin' : 'Pin to Slot'}
                       </Button>
                     </Row>
                   </Stack>
                 ) : inspectorLogical !== 'none' && inspectorLogical !== 'mode_switch' ? (
                   <Select
-                    label="绑定动作"
+                    label="Bound Action"
                     value={inspectorBinding.action || 'none'}
                     options={ACTION_OPTIONS}
                     onChange={(v) => savePatch({ keyBindings: { [inspectorLogical]: { action: String(v) } } })}
@@ -783,7 +783,7 @@ export default function Panel() {
                 {!selectedSlot && inspectorBinding.action === 'custom_text' ? (
                   <>
                     <Input
-                      label="自定义文本（回车保存）"
+                      label="Custom Text (press Enter to save)"
                       defaultValue={inspectorBinding.text ?? ''}
                       onSubmit={(v) =>
                         savePatch({
@@ -792,7 +792,7 @@ export default function Panel() {
                       }
                     />
                     <Switch
-                      label="发送后回车"
+                      label="Press Enter after sending"
                       checked={Boolean(inspectorBinding.submit)}
                       onChange={(v) =>
                         savePatch({
@@ -807,7 +807,7 @@ export default function Panel() {
 
                 {!selectedSlot && inspectorBinding.action === 'custom_shortcut' ? (
                   <Input
-                    label="快捷键，如 cmd+shift+p（回车保存）"
+                    label="Shortcut, e.g. cmd+shift+p (press Enter to save)"
                     defaultValue={inspectorBinding.shortcut ?? ''}
                     onSubmit={(v) => savePatch({ keyBindings: { [inspectorLogical]: { action: 'custom_shortcut', shortcut: v } } })}
                   />
@@ -820,10 +820,10 @@ export default function Panel() {
                     disabled={inspectorLogical === 'none' || inspectorLogical === 'mode_switch'}
                     onPress={() => simulate(inspectorLogical)}
                   >
-                    模拟按下
+                    Simulate Press
                   </Button>
                   <Button size="sm" variant="ghost" onPress={resetLayout}>
-                    重置布局
+                    Reset Layout
                   </Button>
                 </Row>
               </Stack>
@@ -831,14 +831,14 @@ export default function Panel() {
           </Stack>
         </Tab>
 
-        <Tab value="slots" label="槽位">
+        <Tab value="slots" label="Slots">
           <Stack gap="sm">
             <Select
-              label="智能体排序模式"
+              label="Agent Sort Order"
               value={cfg.agentKeyMode || 'recent'}
               options={[
-                { value: 'recent', label: '最近活跃优先' },
-                { value: 'active_first', label: '待处理/运行优先' }
+                { value: 'recent', label: 'Most Recently Active' },
+                { value: 'active_first', label: 'Awaiting / Running First' }
               ]}
               onChange={(v) => savePatch({ agentKeyMode: String(v) })}
             />
@@ -846,15 +846,15 @@ export default function Panel() {
               <SlotRow key={slot.slot} slot={slot} />
             ))}
             <Text muted size="xs">
-              点「固定到此槽」可把当前 agent 固定在对应 A1~A6 实体键，不随活跃度漂移；未固定槽位按上方排序模式自动填充。
+              Click "Pin to Slot" to lock an agent to a specific A1–A6 key so it stays put regardless of activity; unpinned slots fill automatically using the sort order above.
             </Text>
           </Stack>
         </Tab>
 
-        <Tab value="settings" label="灯光与设置">
+        <Tab value="settings" label="Lighting & Settings">
           <Stack gap="sm">
             <Slider
-              label={`状态灯亮度（${brightness}%）`}
+              label={`Status LED Brightness (${brightness}%)`}
               value={brightness}
               min={0}
               max={100}
@@ -876,30 +876,30 @@ export default function Panel() {
             </Row>
 
             <Select
-              label="灯光饱和度"
+              label="LED Saturation"
               value={cfg.ledSaturation}
               options={[
-                { value: 'high', label: '高饱和（白键帽推荐）' },
-                { value: 'soft', label: '柔和低饱和' }
+                { value: 'high', label: 'High Saturation (Recommended for White Keycaps)' },
+                { value: 'soft', label: 'Soft / Low Saturation' }
               ]}
               onChange={(v) => savePatch({ ledSaturation: String(v) })}
             />
 
             <Select
-              label="自动调暗"
+              label="Auto-Dim"
               value={String(cfg.autoDimMinutes)}
               options={[
-                { value: '0', label: '关闭' },
-                { value: '1', label: '1 分钟' },
-                { value: '3', label: '3 分钟' },
-                { value: '5', label: '5 分钟' },
-                { value: '10', label: '10 分钟' }
+                { value: '0', label: 'Off' },
+                { value: '1', label: '1 minute' },
+                { value: '3', label: '3 minutes' },
+                { value: '5', label: '5 minutes' },
+                { value: '10', label: '10 minutes' }
               ]}
               onChange={(v) => savePatch({ autoDimMinutes: Number(v) })}
             />
 
             <Switch
-              label="Mac 锁定时关闭灯光"
+              label="Turn off LEDs when Mac is locked"
               checked={cfg.dimOnScreenLock}
               onChange={(v) => savePatch({ dimOnScreenLock: Boolean(v) })}
             />
@@ -907,35 +907,35 @@ export default function Panel() {
             <Separator />
 
             <Switch
-              label="大灯箱 / 氛围灯状态联动"
+              label="Sync Lightbox / Ambient LED with Agent Status"
               checked={cfg.ambientSync}
               onChange={(v) => savePatch({ ambientSync: Boolean(v) })}
             />
             <Select
-              label={isMade90View ? '大灯箱联动模式（MADE90）' : '氛围灯联动模式（Codex Micro）'}
+              label={isMade90View ? 'Lightbox Sync Mode (MADE90)' : 'Ambient LED Sync Mode (Codex Micro)'}
               value={cfg.ambientSyncMode}
               disabled={!cfg.ambientSync}
               options={[
-                { value: 'smart_all', label: '智能联动 1~6 号（异常/待确认/运行优先）' },
-                { value: 'focused', label: '跟随当前焦点（按 1~6 切谁跟谁）' },
-                ...[0, 1, 2, 3, 4, 5].map((i) => ({ value: `slot_${i}`, label: `仅跟随 A${i + 1}` }))
+                { value: 'smart_all', label: 'Smart Sync Slots 1–6 (Error / Waiting / Running first)' },
+                { value: 'focused', label: 'Follow Focused Slot (tracks A1–A6 selection)' },
+                ...[0, 1, 2, 3, 4, 5].map((i) => ({ value: `slot_${i}`, label: `Follow A${i + 1} Only` }))
               ]}
               onChange={(v) => savePatch({ ambientSyncMode: String(v) })}
             />
             {isMade90View ? (
               <>
                 <Select
-                  label="MADE90 专属 · HIVE 大灯箱镜像通道"
+                  label="MADE90 Only · HIVE Lightbox Mirror Channel"
                   value={String(Number.isInteger(cfg.hiveMirrorSlot) ? cfg.hiveMirrorSlot : (cfg.mirrorAmbientToA1 === false ? -1 : 0))}
                   disabled={!cfg.ambientSync}
                   options={[
-                    { value: '-1', label: '关闭（仅 1:1 槽位键灯）' },
-                    { value: '0', label: '镜像到 A1（HIVE 绑定 1 号）' },
-                    { value: '1', label: '镜像到 A2（HIVE 绑定 2 号）' },
-                    { value: '2', label: '镜像到 A3（HIVE 绑定 3 号）' },
-                    { value: '3', label: '镜像到 A4（HIVE 绑定 4 号）' },
-                    { value: '4', label: '镜像到 A5（HIVE 绑定 5 号）' },
-                    { value: '5', label: '镜像到 A6（推荐：解放 A1~A5）' }
+                    { value: '-1', label: 'Off (1:1 per-key LEDs only)' },
+                    { value: '0', label: 'Mirror to A1 (HIVE bound to Slot 1)' },
+                    { value: '1', label: 'Mirror to A2 (HIVE bound to Slot 2)' },
+                    { value: '2', label: 'Mirror to A3 (HIVE bound to Slot 3)' },
+                    { value: '3', label: 'Mirror to A4 (HIVE bound to Slot 4)' },
+                    { value: '4', label: 'Mirror to A5 (HIVE bound to Slot 5)' },
+                    { value: '5', label: 'Mirror to A6 (Recommended: keeps A1–A5 free)' }
                   ]}
                   onChange={(v) => {
                     const slot = Number(v)
@@ -944,24 +944,24 @@ export default function Panel() {
                 />
                 <Text muted size="xs">
                   {!cfg.ambientSync
-                    ? '请先开启上方状态联动'
+                    ? 'Enable ambient status sync above first'
                     : (Number.isInteger(cfg.hiveMirrorSlot) ? cfg.hiveMirrorSlot : (cfg.mirrorAmbientToA1 === false ? -1 : 0)) < 0
-                      ? '已关闭镜像，1~6 号键灯严格 1:1 对应'
-                      : '需与 HIVE 绑定槽位一致，推荐 A6 不占 A1~A5 键灯'}
+                      ? 'Mirroring is off; keys A1–A6 map strictly 1:1 to their slots'
+                      : 'Must match the slot bound in HIVE; A6 is recommended to keep A1–A5 LEDs independent'}
                 </Text>
               </>
             ) : null}
             {!cfg.ambientSync ? (
               <Text muted size="xs">
-                已关闭大灯箱 / 氛围灯联动
+                Lightbox / ambient LED sync is off
               </Text>
             ) : state.ambientTarget ? (
               <Text size="xs" tone="accent">
-                当前大灯箱：{state.ambientTarget.label}（{state.ambientTarget.phaseLabel}）· {state.ambientTarget.title}
+                Active lightbox target: {state.ambientTarget.label} ({state.ambientTarget.phaseLabel}) · {state.ambientTarget.title}
                 {Number.isInteger(state.ambientTarget.mirroredToSlot)
-                  ? ` · 已镜像到 A${Number(state.ambientTarget.mirroredToSlot) + 1}`
+                  ? ` · Mirrored to A${Number(state.ambientTarget.mirroredToSlot) + 1}`
                   : state.ambientTarget.mirroredToA1
-                    ? ' · 已镜像到 A1'
+                    ? ' · Mirrored to A1'
                     : ''}
               </Text>
             ) : null}
@@ -969,31 +969,31 @@ export default function Panel() {
             <Separator />
 
             <Select
-              label="拨轮模式"
+              label="Dial Mode"
               value={cfg.dialMode}
               options={[
-                { value: 'input_nav', label: '输入导航（上下方向键）' },
-                { value: 'scroll', label: '滚动' },
-                { value: 'slot_switch', label: '切换槽位' }
+                { value: 'input_nav', label: 'Input Navigation (Up / Down arrows)' },
+                { value: 'scroll', label: 'Scroll' },
+                { value: 'slot_switch', label: 'Switch Agent Slots' }
               ]}
               onChange={(v) => savePatch({ dialMode: String(v) })}
             />
             <Select
-              label="斜杠命令提交方式"
+              label="Slash Command Submit Mode"
               value={cfg.slashSubmitMode}
               options={[
-                { value: 'enter', label: '回车发送 (/cmd + Enter)' },
-                { value: 'space', label: '空格补全 (/cmd + Space)' }
+                { value: 'enter', label: 'Send with Enter (/cmd + Enter)' },
+                { value: 'space', label: 'Append Space (/cmd + Space)' }
               ]}
               onChange={(v) => savePatch({ slashSubmitMode: String(v) })}
             />
             <Switch
-              label="轻按一次即切换到 Orca"
+              label="Single-press A1–A6 to switch back to Orca"
               checked={cfg.singlePressFocus}
               onChange={(v) => savePatch({ singlePressFocus: Boolean(v) })}
             />
             <Switch
-              label="拆分底部语音键 (C5 + C6)"
+              label="Split bottom mic key (C5 + C6)"
               checked={Boolean(cfg.splitMicKey)}
               onChange={(v) => savePatch({ splitMicKey: Boolean(v) })}
             />
@@ -1002,10 +1002,10 @@ export default function Panel() {
 
             <Row justify="between" align="center">
               <Text size="sm">
-                输入监控权限：{state.inputMonitoring === 'granted' ? '已授权' : '未授权 / 未知'}
+                Input Monitoring Permission: {state.inputMonitoring === 'granted' ? 'Granted' : 'Not Granted / Unknown'}
               </Text>
               <Button size="sm" variant="outline" onPress={openPrivacySettings}>
-                前往授权
+                Open Settings
               </Button>
             </Row>
 
@@ -1016,9 +1016,9 @@ export default function Panel() {
               return (
                 <Stack gap="xs">
                   <Row justify="between" align="center">
-                    <Text size="sm">插件版本：v{state.pluginVersion || '0.2.1'}</Text>
+                    <Text size="sm">Plugin Version: v{state.pluginVersion || '0.2.1'}</Text>
                     <Button size="sm" variant="outline" disabled={upd.checking} onPress={checkForUpdate}>
-                      {upd.checking ? '检查中…' : '检查更新'}
+                      {upd.checking ? 'Checking…' : 'Check for Updates'}
                     </Button>
                   </Row>
                   {upd.text ? (

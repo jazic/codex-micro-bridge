@@ -229,13 +229,13 @@ function buildInjectScript({ extId, stateKey, title, panelUrl, version }) {
       const refBtn = document.createElement('button');
       refBtn.type = 'button';
       refBtn.className = 'ptmod-pin-iconbtn';
-      refBtn.textContent = '刷新';
+      refBtn.textContent = 'Refresh';
       refBtn.addEventListener('click', () => { iframe.src = CFG.panelUrl; });
 
       const closeBtn = document.createElement('button');
       closeBtn.type = 'button';
       closeBtn.className = 'ptmod-pin-iconbtn';
-      closeBtn.textContent = '关闭';
+      closeBtn.textContent = 'Close';
       closeBtn.addEventListener('click', () => { state.open = false; renderDrawer(); });
 
       acts.appendChild(refBtn);

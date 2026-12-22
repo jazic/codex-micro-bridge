@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,25 +10,25 @@
   <main class="container">
     <header class="page-header">
       <h1>Codex Micro</h1>
-      <p class="subtitle" id="page-subtitle">管理 MADE90 / Codex Micro 硬件灯效、键位与 Orca Agent 槽位</p>
+      <p class="subtitle" id="page-subtitle">Manage MADE90 / Codex Micro hardware LEDs, keymaps, and Orca agent slots</p>
     </header>
 
-    <section class="settings-section" aria-label="设备状态与灯光">
+    <section class="settings-section" aria-label="Device status and lighting">
       <div class="row">
         <div class="row-info">
-          <div class="row-title">连接</div>
-          <div class="row-desc" id="device-sub">等待设备连接（支持 MADE90 Codex 模式与 Codex Micro）</div>
+          <div class="row-title">Connection</div>
+          <div class="row-desc" id="device-sub">Waiting for device (supports MADE90 Codex Mode and Codex Micro)</div>
         </div>
         <div class="row-value">
-          <span id="conn-badge" class="status-text">未连接</span>
-          <button id="btn-refresh" class="ghost-btn" type="button" title="刷新硬件状态">刷新</button>
+          <span id="conn-badge" class="status-text">Disconnected</span>
+          <button id="btn-refresh" class="ghost-btn" type="button" title="Refresh hardware status">Refresh</button>
         </div>
       </div>
 
       <div class="row">
         <div class="row-info">
-          <div class="row-title">电池</div>
-          <div class="row-desc">当前已连接设备的实时电量</div>
+          <div class="row-title">Battery</div>
+          <div class="row-desc">Live battery level of the connected device</div>
         </div>
         <div class="row-value battery-wrap" id="battery-wrap">
           <span class="battery-icon" id="battery-icon" aria-hidden="true"></span>
@@ -38,59 +38,59 @@
 
       <div class="row">
         <div class="row-info">
-          <div class="row-title">输入监控</div>
-          <div class="row-desc">在 macOS 上接收与控制 Codex Micro / MADE90 按键时需要</div>
+          <div class="row-title">Input Monitoring</div>
+          <div class="row-desc">Required on macOS to receive and control Codex Micro / MADE90 key events</div>
         </div>
         <div class="row-value">
-          <span id="perm-badge" class="perm-text">检测中</span>
-          <button id="btn-privacy" class="ghost-btn" type="button" hidden>前往授权</button>
+          <span id="perm-badge" class="perm-text">Checking</span>
+          <button id="btn-privacy" class="ghost-btn" type="button" hidden>Grant Access</button>
         </div>
       </div>
 
       <div class="row">
         <div class="row-info">
-          <div class="row-title">亮度</div>
-          <div class="row-desc">调整所有智能体指示灯与按键背光的亮度</div>
+          <div class="row-title">Brightness</div>
+          <div class="row-desc">Adjust brightness for all agent indicator LEDs and key backlighting</div>
         </div>
         <div class="row-value slider-wrap">
-          <input id="brightness-slider" type="range" min="0" max="100" step="1" value="100" aria-label="亮度">
+          <input id="brightness-slider" type="range" min="0" max="100" step="1" value="100" aria-label="Brightness">
           <span id="brightness-value" class="metric-text">100%</span>
         </div>
       </div>
 
       <div class="row">
         <div class="row-info">
-          <div class="row-title">灯光饱和度</div>
-          <div class="row-desc">切换 A1~A6 状态灯配色（白色不透光键帽推荐高饱和纯色）</div>
+          <div class="row-title">LED Saturation</div>
+          <div class="row-desc">Choose the A1–A6 status LED palette (high saturation recommended for opaque white keycaps)</div>
         </div>
         <div class="row-value">
-          <select id="led-saturation-select" class="select-control" aria-label="灯光饱和度">
-            <option value="high">高饱和（白键帽推荐）</option>
-            <option value="soft">柔和低饱和</option>
+          <select id="led-saturation-select" class="select-control" aria-label="LED Saturation">
+            <option value="high">High Saturation (Recommended for White Keycaps)</option>
+            <option value="soft">Soft / Low Saturation</option>
           </select>
         </div>
       </div>
 
       <div class="row">
         <div class="row-info">
-          <div class="row-title">自动调暗</div>
-          <div class="row-desc">闲置后关闭灯光，并在按键或智能体状态发生变化时自动唤醒</div>
+          <div class="row-title">Auto-Dim</div>
+          <div class="row-desc">Turn off LEDs while idle and wake automatically on key presses or agent status changes</div>
         </div>
         <div class="row-value">
-          <select id="autodim-select" class="select-control" aria-label="自动调暗">
-            <option value="0">关闭</option>
-            <option value="1">1 分钟</option>
-            <option value="3">3 分钟</option>
-            <option value="5">5 分钟</option>
-            <option value="10">10 分钟</option>
+          <select id="autodim-select" class="select-control" aria-label="Auto-Dim">
+            <option value="0">Off</option>
+            <option value="1">1 minute</option>
+            <option value="3">3 minutes</option>
+            <option value="5">5 minutes</option>
+            <option value="10">10 minutes</option>
           </select>
         </div>
       </div>
 
       <div class="row">
         <div class="row-info">
-          <div class="row-title">Mac 锁定时关闭灯光</div>
-          <div class="row-desc">解锁 Mac 后，重新显示各智能体的当前状态</div>
+          <div class="row-title">Turn Off LEDs When Mac Is Locked</div>
+          <div class="row-desc">Restore live agent status LEDs when you unlock your Mac</div>
         </div>
         <div class="row-value">
           <label class="switch">
@@ -101,19 +101,19 @@
       </div>
     </section>
 
-    <section class="layout-section" aria-label="布局映射">
+    <section class="layout-section" aria-label="Layout mapping">
       <div class="section-bar">
-        <span class="section-title">布局</span>
-        <div class="segmented" role="tablist" aria-label="配列视图切换">
-          <button id="view-made90" class="seg-btn" type="button" data-view="made90">MADE90 小键盘</button>
+        <span class="section-title">Layout</span>
+        <div class="segmented" role="tablist" aria-label="Layout view switcher">
+          <button id="view-made90" class="seg-btn" type="button" data-view="made90">MADE90 Numpad</button>
           <button id="view-codex" class="seg-btn" type="button" data-view="codex_micro">Codex Micro 4×4</button>
         </div>
-        <button id="btn-reset" class="text-btn" type="button">重置布局</button>
+        <button id="btn-reset" class="text-btn" type="button">Reset Layout</button>
       </div>
 
       <div id="raw-learn-banner" class="learn-banner" hidden>
         <span id="raw-learn-text"></span>
-        <button id="btn-bind-raw" class="small-primary-btn" type="button">绑定到当前选中键</button>
+        <button id="btn-bind-raw" class="small-primary-btn" type="button">Bind to Selected Key</button>
       </div>
 
       <div class="pad-stage">
@@ -124,93 +124,93 @@
       <div id="key-inspector" class="key-inspector" hidden>
         <div class="inspector-head">
           <div>
-            <strong id="insp-title">按键设置</strong>
+            <strong id="insp-title">Key Settings</strong>
             <span id="insp-sub" class="insp-sub"></span>
           </div>
           <div class="inspector-head-actions">
-            <button id="btn-focus-slot" class="ghost-btn" type="button" hidden>聚焦此槽位</button>
-            <button id="btn-sync-press" class="ghost-btn" type="button" hidden>按实机键同步</button>
-            <button id="btn-test-action" class="ghost-btn" type="button">测试动作</button>
-            <button id="btn-close-insp" class="text-btn" type="button">收起</button>
+            <button id="btn-focus-slot" class="ghost-btn" type="button" hidden>Focus Slot</button>
+            <button id="btn-sync-press" class="ghost-btn" type="button" hidden>Sync by Hardware Key</button>
+            <button id="btn-test-action" class="ghost-btn" type="button">Test Action</button>
+            <button id="btn-close-insp" class="text-btn" type="button">Close</button>
           </div>
         </div>
         <div class="inspector-grid">
           <label id="insp-physical-wrap" class="insp-field" hidden>
-            <span>MADE90 对应 Codex 角色</span>
+            <span>MADE90 Codex Role</span>
             <select id="insp-logical-target" class="select-control"></select>
           </label>
           <label id="insp-action-wrap" class="insp-field">
-            <span>Orca 动作</span>
+            <span>Orca Action</span>
             <select id="insp-action" class="select-control"></select>
           </label>
           <label id="insp-slot-agent-wrap" class="insp-field" hidden>
-            <span>固定关联 Agent（A1~A6）</span>
+            <span>Pinned Agent (A1–A6)</span>
             <select id="insp-slot-agent" class="select-control"></select>
           </label>
           <label id="insp-text-wrap" class="insp-field" hidden>
-            <span>输入文本 / Slash 指令</span>
+            <span>Text / Slash Command</span>
             <div class="inline-field">
-              <input id="insp-text" class="text-input" type="text" placeholder="例如 /plan 或自定义指令">
-              <label class="check-inline"><input id="insp-submit" type="checkbox"> 回车发送</label>
+              <input id="insp-text" class="text-input" type="text" placeholder="e.g. /plan or custom text">
+              <label class="check-inline"><input id="insp-submit" type="checkbox"> Press Enter</label>
             </div>
           </label>
           <label id="insp-shortcut-wrap" class="insp-field" hidden>
-            <span>快捷键组合</span>
-            <input id="insp-shortcut" class="text-input" type="text" placeholder="例如 cmd+k 或 cmd+shift+p">
+            <span>Keyboard Shortcut</span>
+            <input id="insp-shortcut" class="text-input" type="text" placeholder="e.g. cmd+k or cmd+shift+p">
           </label>
         </div>
       </div>
     </section>
 
-    <section class="settings-section" aria-label="选项">
+    <section class="settings-section" aria-label="Options">
       <div class="section-bar compact">
-        <span class="section-title">选项</span>
+        <span class="section-title">Options</span>
       </div>
 
       <div class="row">
         <div class="row-info">
-          <div class="row-title">智能体按键排序</div>
-          <div class="row-desc">未固定槽位按最近活跃或待处理状态分配到 A1~A6</div>
+          <div class="row-title">Agent Key Order</div>
+          <div class="row-desc">How unpinned slots A1–A6 are assigned to active or waiting agents</div>
         </div>
         <div class="row-value">
           <select id="agent-mode-select" class="select-control">
-            <option value="recent">最近的 Agent</option>
-            <option value="active_first">待处理与运行中优先</option>
+            <option value="recent">Most Recent Agents</option>
+            <option value="active_first">Waiting &amp; Running First</option>
           </select>
         </div>
       </div>
 
       <div class="row">
         <div class="row-info">
-          <div class="row-title">旋钮</div>
-          <div class="row-desc">选择转动旋钮时控制的内容</div>
+          <div class="row-title">Dial</div>
+          <div class="row-desc">Choose what rotating the dial controls</div>
         </div>
         <div class="row-value">
           <select id="dial-mode-select" class="select-control">
-            <option value="input_nav">输入区导航</option>
-            <option value="scroll">上下滚动</option>
-            <option value="slot_switch">切换智能体槽位</option>
+            <option value="input_nav">Input Navigation</option>
+            <option value="scroll">Scroll Up / Down</option>
+            <option value="slot_switch">Switch Agent Slots</option>
           </select>
         </div>
       </div>
 
       <div class="row">
         <div class="row-info">
-          <div class="row-title">斜杠命令触发方式</div>
-          <div class="row-desc">控制 /plan、/compact、/review 发送时的提交方式（回车发送或末尾追加空格）</div>
+          <div class="row-title">Slash Command Submit Mode</div>
+          <div class="row-desc">How /plan, /compact, and /review are submitted (press Enter or append a space)</div>
         </div>
         <div class="row-value">
           <select id="slash-mode-select" class="select-control">
-            <option value="enter">回车确认（自动发送）</option>
-            <option value="space">末尾空格（方便继续输入）</option>
+            <option value="enter">Press Enter (auto-send)</option>
+            <option value="space">Trailing Space (keep typing)</option>
           </select>
         </div>
       </div>
 
       <div class="row">
         <div class="row-info">
-          <div class="row-title">使用独立麦克风键</div>
-          <div class="row-desc">分别映射底部宽按键对应的左右两个功能</div>
+          <div class="row-title">Split Mic Key</div>
+          <div class="row-desc">Map the left and right halves of the wide bottom key to separate actions</div>
         </div>
         <div class="row-value">
           <label class="switch">
@@ -222,8 +222,8 @@
 
       <div class="row">
         <div class="row-info">
-          <div class="row-title">其他应用中单按切回 Orca</div>
-          <div class="row-desc">开启后，在浏览器等其他软件中单按 A1~A6 会立刻将 Orca 切到前台；关闭时仅切槽位焦点，双击切回 Orca 并打开对应 workspace</div>
+          <div class="row-title">Single-Press to Focus Orca from Other Apps</div>
+          <div class="row-desc">When on, pressing A1–A6 in another app immediately brings Orca to the front; when off, a single press switches slot focus and a double press brings Orca forward and opens the workspace</div>
         </div>
         <div class="row-value">
           <label class="switch">
@@ -235,8 +235,8 @@
 
       <div class="row">
         <div class="row-info">
-          <div class="row-title">大灯箱 / 氛围灯状态联动</div>
-          <div class="row-desc">实时跟随智能体状态变色</div>
+          <div class="row-title">Sync Lightbox / Ambient LED with Status</div>
+          <div class="row-desc">Automatically match ambient color to live agent status</div>
         </div>
         <div class="row-value">
           <label class="switch">
@@ -248,70 +248,70 @@
 
       <div id="ambient-mode-row" class="row">
         <div class="row-info">
-          <div id="ambient-mode-title" class="row-title">大灯箱联动模式（MADE90）</div>
-          <div id="ambient-target-hint" class="row-desc">选择驱动大灯箱 / 氛围灯的目标</div>
+          <div id="ambient-mode-title" class="row-title">Lightbox Sync Mode (MADE90)</div>
+          <div id="ambient-target-hint" class="row-desc">Choose which slot drives the lightbox / ambient LED</div>
         </div>
         <div class="row-value">
           <select id="ambient-mode-select" class="select-control">
-            <option value="smart_all">智能联动 1~6 号（异常/待确认/运行优先）</option>
-            <option value="focused">跟随当前焦点（按 1~6 切谁跟谁）</option>
-            <option value="slot_0">仅跟随 A1（1 号槽位）</option>
-            <option value="slot_1">仅跟随 A2（2 号槽位）</option>
-            <option value="slot_2">仅跟随 A3（3 号槽位）</option>
-            <option value="slot_3">仅跟随 A4（4 号槽位）</option>
-            <option value="slot_4">仅跟随 A5（5 号槽位）</option>
-            <option value="slot_5">仅跟随 A6（6 号槽位）</option>
+            <option value="smart_all">Smart Sync Slots 1–6 (Error / Waiting / Running first)</option>
+            <option value="focused">Follow Focused Slot (tracks A1–A6 selection)</option>
+            <option value="slot_0">Follow A1 Only (Slot 1)</option>
+            <option value="slot_1">Follow A2 Only (Slot 2)</option>
+            <option value="slot_2">Follow A3 Only (Slot 3)</option>
+            <option value="slot_3">Follow A4 Only (Slot 4)</option>
+            <option value="slot_4">Follow A5 Only (Slot 5)</option>
+            <option value="slot_5">Follow A6 Only (Slot 6)</option>
           </select>
         </div>
       </div>
 
       <div id="mirror-a1-row" class="row">
         <div class="row-info">
-          <div class="row-title">MADE90 专属 · HIVE 大灯箱镜像通道</div>
-          <div id="mirror-a1-hint" class="row-desc">需与 HIVE 绑定槽位一致，推荐 A6 不占 A1~A5 键灯</div>
+          <div class="row-title">MADE90 Only · HIVE Lightbox Mirror Channel</div>
+          <div id="mirror-a1-hint" class="row-desc">Must match the slot bound in HIVE; A6 is recommended to keep A1–A5 LEDs free</div>
         </div>
         <div class="row-value">
           <select id="mirror-slot-select" class="select-control">
-            <option value="-1">关闭（仅 1:1 槽位键灯）</option>
-            <option value="0">镜像到 A1（HIVE 绑定 1 号）</option>
-            <option value="1">镜像到 A2（HIVE 绑定 2 号）</option>
-            <option value="2">镜像到 A3（HIVE 绑定 3 号）</option>
-            <option value="3">镜像到 A4（HIVE 绑定 4 号）</option>
-            <option value="4">镜像到 A5（HIVE 绑定 5 号）</option>
-            <option value="5">镜像到 A6（推荐：解放 A1~A5）</option>
+            <option value="-1">Off (1:1 per-key LEDs only)</option>
+            <option value="0">Mirror to A1 (HIVE bound to Slot 1)</option>
+            <option value="1">Mirror to A2 (HIVE bound to Slot 2)</option>
+            <option value="2">Mirror to A3 (HIVE bound to Slot 3)</option>
+            <option value="3">Mirror to A4 (HIVE bound to Slot 4)</option>
+            <option value="4">Mirror to A5 (HIVE bound to Slot 5)</option>
+            <option value="5">Mirror to A6 (Recommended: keeps A1–A5 free)</option>
           </select>
         </div>
       </div>
 
       <div class="row">
         <div class="row-info">
-          <div class="row-title">插件版本 <span id="plugin-version-tag" class="status-text">v0.2.1</span></div>
-          <div id="update-status-hint" class="row-desc">手动检查 GitHub 新版本</div>
+          <div class="row-title">Plugin Version <span id="plugin-version-tag" class="status-text">v0.2.1</span></div>
+          <div id="update-status-hint" class="row-desc">Check GitHub for newer releases</div>
         </div>
         <div class="row-value">
-          <a id="update-release-link" class="text-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>前往下载</a>
-          <button id="btn-check-update" class="ghost-btn" type="button">检查更新</button>
+          <a id="update-release-link" class="text-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Download</a>
+          <button id="btn-check-update" class="ghost-btn" type="button">Check for Updates</button>
         </div>
       </div>
     </section>
 
     <details class="diag-details">
-      <summary>硬件诊断与灯效测试</summary>
+      <summary>Hardware Diagnostics &amp; LED Test</summary>
       <div class="diag-body">
         <div class="diag-actions">
-          <button id="btn-test-led" class="ghost-btn" type="button">测试 A1~A6 亮灯</button>
+          <button id="btn-test-led" class="ghost-btn" type="button">Test A1–A6 LEDs</button>
           <span id="diag-hint" class="insp-sub"></span>
         </div>
-        <div id="led-legend" class="led-legend" aria-label="状态灯配色图例">
-          <span class="legend-item"><span class="led-dot" data-phase="thinking" style="background:#0044FF"></span>A1 蓝 · 思考中</span>
-          <span class="legend-item"><span class="led-dot" data-phase="tool" style="background:#9900FF"></span>A2 紫 · 执行工具</span>
-          <span class="legend-item"><span class="led-dot" data-phase="done" style="background:#00FF33"></span>A3 绿 · 已完成</span>
-          <span class="legend-item"><span class="led-dot" data-phase="awaiting" style="background:#FF5500"></span>A4 橙 · 待确认</span>
-          <span class="legend-item"><span class="led-dot" data-phase="error" style="background:#FF0011"></span>A5 红 · 异常</span>
-          <span class="legend-item"><span class="led-dot" data-phase="idle" style="background:#FFFFFF;border:1px solid #9ca3af"></span>A6 白 · 空闲待命</span>
+        <div id="led-legend" class="led-legend" aria-label="Status LED color legend">
+          <span class="legend-item"><span class="led-dot" data-phase="thinking" style="background:#0044FF"></span>A1 Blue · Thinking</span>
+          <span class="legend-item"><span class="led-dot" data-phase="tool" style="background:#9900FF"></span>A2 Purple · Tool</span>
+          <span class="legend-item"><span class="led-dot" data-phase="done" style="background:#00FF33"></span>A3 Green · Done</span>
+          <span class="legend-item"><span class="led-dot" data-phase="awaiting" style="background:#FF5500"></span>A4 Orange · Waiting</span>
+          <span class="legend-item"><span class="led-dot" data-phase="error" style="background:#FF0011"></span>A5 Red · Error</span>
+          <span class="legend-item"><span class="led-dot" data-phase="idle" style="background:#FFFFFF;border:1px solid #9ca3af"></span>A6 White · Idle</span>
         </div>
         <div id="slot-list" class="slot-list"></div>
-        <pre id="rpc-logs" class="rpc-logs">暂无事件</pre>
+        <pre id="rpc-logs" class="rpc-logs">No events yet</pre>
       </div>
     </details>
   </main>

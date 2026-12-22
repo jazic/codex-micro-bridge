@@ -30,11 +30,11 @@
     "commands": [
       {
         "id": "micro.openPanel",
-        "title": "Codex Micro: 打开面板"
+        "title": "Codex Micro: Open Panel"
       },
       {
         "id": "micro.refresh",
-        "title": "Codex Micro: 刷新状态"
+        "title": "Codex Micro: Refresh Status"
       }
     ],
     "statusBarItems": [
@@ -43,7 +43,7 @@
         "text": "Codex Micro",
         "icon": "activity",
         "tone": "neutral",
-        "tooltip": "Codex Micro 硬件桥状态（点击打开面板）",
+        "tooltip": "Codex Micro hardware bridge status (click to open panel)",
         "command": "micro.openPanel"
       }
     ]
@@ -69,5 +69,5 @@
     }
   ],
   "icon": "assets/icon.png",
-  "repository": "https://github.com/alexzhong233/codex-micro-bridge"
+  "repository": "https://github.com/jazic/codex-micro-bridge"
 }

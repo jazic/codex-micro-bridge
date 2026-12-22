@@ -12,5 +12,5 @@
     "Open the Codex Micro hardware settings panel",
     "Test the agent status LEDs on my MADE90 / Codex Micro"
   ],
-  "repository": "https://github.com/alexzhong233/codex-micro-bridge"
+  "repository": "https://github.com/jazic/codex-micro-bridge"
 }

@@ -48,7 +48,7 @@ const PLUGIN_VERSION = (() => {
     return '0.2.1';
   }
 })();
-const GITHUB_REPO = 'alexzhong233/codex-micro-bridge';
+const GITHUB_REPO = 'jazic/codex-micro-bridge';
 
 function compareSemver(a, b) {
   const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
@@ -87,7 +87,7 @@ async function checkGithubUpdate() {
       releaseUrl,
     };
   } catch (err) {
-    return { ok: false, currentVersion: PLUGIN_VERSION, error: err?.message || '检查失败' };
+    return { ok: false, currentVersion: PLUGIN_VERSION, error: err?.message || 'Check failed' };
   }
 }
 
@@ -243,7 +243,7 @@ function buildMergedConversationMap() {
     }
     merged.set(id, {
       conversationId: id,
-      title: meta?.title || entry.workspaceName || `会话 ${id.slice(0, 6)}`,
+      title: meta?.title || entry.workspaceName || `Session ${id.slice(0, 6)}`,
       workspaceName: entry.workspaceName || '',
       phase,
       tool: entry.tool || null,
@@ -259,7 +259,7 @@ function buildMergedConversationMap() {
     if (!merged.has(id)) {
       merged.set(id, {
         conversationId: id,
-        title: meta.title || `会话 ${id.slice(0, 6)}`,
+        title: meta.title || `Session ${id.slice(0, 6)}`,
         workspaceName: '',
         phase: mapLsRunState(meta.runState),
         tool: null,
@@ -298,7 +298,7 @@ function computeSlots() {
       const item = pinnedId
         ? (merged.get(pinnedId) || {
             conversationId: pinnedId,
-            title: `会话 ${pinnedId.slice(0, 6)}`,
+            title: `Session ${pinnedId.slice(0, 6)}`,
             workspaceName: '',
             phase: 'idle',
             tool: null,
@@ -311,7 +311,7 @@ function computeSlots() {
         slot: i,
         label: `A${i + 1}`,
         conversationId: item?.conversationId || null,
-        title: item?.title || '未绑定对话',
+        title: item?.title || 'Unbound conversation',
         workspaceName: item?.workspaceName || '',
         phase,
         phaseLabel: st.label,
@@ -350,7 +350,7 @@ function computeSlots() {
       slot: i,
       label: `A${i + 1}`,
       conversationId: item?.conversationId || null,
-      title: item?.title || '未分配对话',
+      title: item?.title || 'Unassigned conversation',
       workspaceName: item?.workspaceName || '',
       phase,
       phaseLabel: st.label,
@@ -731,7 +731,7 @@ async function pollConversations() {
       const rawTime = c.state?.updateTime || c.updateTime || c.metadata?.createTime;
       const updatedMs = rawTime ? Date.parse(rawTime) : Date.now();
       conversationMeta.set(id, {
-        title: c.annotations?.title || c.state?.summary || c.title || c.summary || c.workspaceName || `会话 ${id.slice(0, 6)}`,
+        title: c.annotations?.title || c.state?.summary || c.title || c.summary || c.workspaceName || `Session ${id.slice(0, 6)}`,
         runState: c.state?.runState || '',
         updatedAt: Number.isFinite(updatedMs) ? updatedMs : Date.now(),
       });
