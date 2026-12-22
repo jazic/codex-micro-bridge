@@ -65,7 +65,7 @@ orca plugin dev load ./packages/orca --approve
 
 ```sh
 # Shared core & hook-bridge unit tests + sync check
-node --test tests/shared.test.mjs
+node --test tests/*.test.mjs
 node scripts/sync-shared.mjs --check
 
 # Go protocol & Windows hook unit tests

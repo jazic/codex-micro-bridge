@@ -9,6 +9,7 @@ import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import { DEFAULT_MADE90_MAP, loadConfig, patchConfig, saveConfig } from './config.mjs'
 import { parseShortcutString } from './actions.mjs'
 import { cli, describeBotWork } from './bots'
+import { createMicKey, MAX_HOLD_MS } from './mic-key'
 import { createOwnerCoordinator } from './owner.mjs'
 import { openSettingsTab } from './settings-tab'
 import * as main from './worker'
@@ -344,4 +345,123 @@ test('parses shortcuts for darwin and win32 platforms', () => {
   assert.deepEqual(parseShortcutString('enter', 'win32'), { keyCode: 0x0D, flags: [] })
   assert.deepEqual(parseShortcutString('escape', 'win32'), { keyCode: 0x1B, flags: [] })
   assert.deepEqual(parseShortcutString('win+h', 'win32'), { keyCode: 0x48, flags: ['win'] })
+})
+
+test('tells the panel which custom shortcuts it cannot read', async () => {
+  const worker = await mountWorker(main, { host: mockHost({ results: RESULTS }) })
+  const save = (shortcut: string) =>
+    worker.request('micro.saveConfig', { patch: { keyBindings: { mic_wide: { action: 'custom_shortcut', shortcut } } } }) as Promise<any>
+  assert.deepEqual((await save('f99')).unreadableShortcuts, ['mic_wide'])
+  assert.deepEqual((await save('F 18')).unreadableShortcuts, [])
+  assert.deepEqual((await save('')).unreadableShortcuts, [])
+  await worker.deactivate()
+})
+
+test('the wide microphone key holds its shortcut from press to release and never leaves it down', async () => {
+  const worker = await mountWorker(main, { host: mockHost({ results: RESULTS }) })
+  const { bridge } = main
+  let sent: any[] = []
+  bridge.attach({ write: (line) => void sent.push(JSON.parse(line)) })
+  const rx = (json: any) => bridge.receive({ type: 'rpc_rx', json })
+  const key = (k: string, act: number) => rx({ method: 'v.oai.hid', params: { k, act } })
+  const keys = () => {
+    const out = sent.filter((c) => c.cmd === 'keystroke' || c.cmd === 'release_key').map((c) => (c.cmd === 'release_key' ? 'up' : c.hold ? 'down' : 'tap'))
+    sent = []
+    return out
+  }
+  const save = (patch: any) => worker.request('micro.saveConfig', { patch })
+  const f18 = { action: 'custom_shortcut', shortcut: 'F18' }
+  await save({ keyBindings: { mic_wide: f18, mic_left: f18, stick_left: { action: 'custom_shortcut', shortcut: 'cmd+b' } } })
+  keys()
+
+  // Both switches report: one down on the first, one up on the last, and down goes out before Orca is raised.
+  key('ACT10', 1)
+  assert.deepEqual(sent, [
+    { cmd: 'keystroke', ...parseShortcutString('f18'), hold: true },
+    { cmd: 'activate_app', name: 'Orca' }
+  ])
+  key('ACT11', 1)
+  assert.deepEqual(keys(), ['down'])
+  key('ACT10', 0)
+  assert.deepEqual(keys(), [])
+  key('ACT11', 0)
+  assert.deepEqual(sent, [{ cmd: 'release_key', ...parseShortcutString('f18') }])
+  keys()
+
+  // Two clicks are two full presses, whichever switch reports first.
+  for (const [a, b] of [['ACT10', 'ACT11'], ['ACT11', 'ACT10']]) {
+    key(a, 1), key(b, 1), key(a, 0), key(b, 0)
+    assert.deepEqual(keys(), ['down', 'up'])
+  }
+
+  // A lost key-up does not leave the key dead.
+  key('ACT10', 1), key('ACT11', 1), key('ACT10', 1), key('ACT11', 1)
+  assert.deepEqual(keys(), ['down', 'up', 'down'])
+  key('ACT10', 0), key('ACT11', 0)
+  assert.deepEqual(keys(), ['up'])
+
+  const releases: [string, () => unknown][] = [
+    ['device disconnect', () => bridge.receive({ type: 'device_disconnected' })],
+    ['device reconnect', () => bridge.receive({ type: 'device_connected', device: { deviceKind: 'codex_micro' } })],
+    ['hardware handed over', () => main.ownershipChanged(false)],
+    ['layer change', () => rx({ method: 'kb.pl', params: { l: 1 } })],
+    ['binding change', () => save({ keyBindings: { mic_wide: f18 } })],
+    ['split key change', () => save({ splitMicKey: false })],
+    ['layout reset', async () => {
+      await worker.request('micro.resetLayout')
+      const out = sent
+      await save({ keyBindings: { mic_wide: f18, mic_left: f18 } })
+      sent = out
+    }]
+  ]
+  for (const [name, stop] of releases) {
+    key('ACT10', 1), key('ACT11', 1)
+    await stop()
+    assert.deepEqual(keys(), ['down', 'up'], name)
+    key('ACT10', 0), key('ACT11', 0)
+    assert.deepEqual(keys(), [], `${name}: late key-up`)
+  }
+
+  // Any other action on the wide key also runs once, and other custom shortcuts stay a tap.
+  await save({ keyBindings: { mic_wide: { action: 'scroll_up' }, cmd_1: f18 } })
+  sent = []
+  key('ACT10', 1), key('ACT11', 1), key('ACT10', 0), key('ACT11', 0)
+  assert.equal(sent.filter((c) => c.cmd === 'scroll').length, 1)
+  key('ACT06', 1)
+  await new Promise((resolve) => setTimeout(resolve, 80))
+  key('ACT06', 0)
+  assert.deepEqual(keys(), ['tap'])
+
+  // Split keys are two separate keys.
+  await save({ splitMicKey: true })
+  key('ACT10', 1), key('ACT10', 0)
+  assert.deepEqual(keys(), ['down', 'up'])
+
+  // The next helper repeats the key-up, in case the dead one missed it (see the test below).
+  key('ACT10', 1)
+  main.bridgeExited(1)
+  key('ACT10', 0)
+  bridge.attach({ write: (line) => void sent.push(JSON.parse(line)) })
+  key('ACT10', 1), key('ACT10', 0)
+  assert.deepEqual(keys(), ['down', 'up', 'down', 'up'], 'helper exit')
+
+  key('ACT10', 1)
+  await worker.deactivate()
+  assert.deepEqual(keys(), ['down', 'up'], 'plugin stop')
+})
+
+test('a held microphone key is released after the maximum time and after a helper crash', async () => {
+  const sent: string[] = []
+  const mic = createMicKey((cmd) => sent.push(cmd.cmd), () => {}, 20)
+  mic.helperStarted()
+  assert.deepEqual(sent, [])
+  mic.press('ACT10', 'mic_wide')
+  mic.hold('mic_wide', { keyCode: 79, flags: ['fn'] })
+  await new Promise((resolve) => setTimeout(resolve, 60))
+  assert.deepEqual(sent, ['keystroke', 'release_key'])
+  mic.up('ACT10')
+  assert.equal(sent.length, 2)
+  mic.helperStarted()
+  assert.deepEqual(sent, ['keystroke', 'release_key', 'release_key'])
+  assert.ok(MAX_HOLD_MS >= 5 * 60 * 1000)
 })

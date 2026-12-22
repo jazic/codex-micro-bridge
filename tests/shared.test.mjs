@@ -229,6 +229,15 @@ test('actions: shortcut parsing and shared executor preserve host behavior', asy
   assert.deepEqual(parseShortcutString('shift+alt+f5', 'darwin'), { keyCode: 96, flags: ['shift', 'alt'] });
   assert.deepEqual(parseShortcutString('enter', 'win32'), { keyCode: 0x0D, flags: [] });
   assert.equal(parseShortcutString('cmd+unknown', 'darwin'), null);
+  // Codes from Carbon's kVK_F13...kVK_F20.
+  [105, 107, 113, 106, 64, 79, 80, 90].forEach((keyCode, i) => {
+    assert.deepEqual(parseShortcutString(`f${13 + i}`, 'darwin'), { keyCode, flags: ['fn'] });
+    assert.deepEqual(parseShortcutString(`f${13 + i}`, 'win32'), { keyCode: 0x7C + i, flags: [] });
+  });
+  assert.deepEqual(parseShortcutString('F 18', 'darwin'), { keyCode: 79, flags: ['fn'] });
+  assert.deepEqual(parseShortcutString(' Cmd + F18 ', 'darwin'), { keyCode: 79, flags: ['cmd', 'fn'] });
+  for (let n = 1; n <= 12; n++) assert.deepEqual(parseShortcutString(`f${n}`, 'darwin').flags, []);
+  assert.equal(parseShortcutString('f21', 'darwin'), null);
   assert.equal(parseShortcutString('', 'darwin'), null);
 
   const calls = [];
@@ -263,6 +272,11 @@ test('actions: shortcut parsing and shared executor preserve host behavior', asy
   assert.deepEqual(orca.executeBinding({ action: 'custom_text', text: '' }), {
     executed: false,
     reason: 'empty_text',
+  });
+
+  assert.deepEqual(orca.executeBinding({ action: 'custom_shortcut', shortcut: 'f99' }), {
+    executed: false,
+    reason: 'invalid_shortcut',
   });
 
   const slotResult = orca.executeBinding({ action: 'agent_slot', slot: 3 }, { singlePressFocus: true });
