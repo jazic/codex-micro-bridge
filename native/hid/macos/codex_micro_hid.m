@@ -869,6 +869,8 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
         cgFlags |= kCGEventFlagMaskAlternate;
       } else if ([f isEqualToString:@"ctrl"] || [f isEqualToString:@"control"]) {
         cgFlags |= kCGEventFlagMaskControl;
+      } else if ([f isEqualToString:@"fn"]) {
+        cgFlags |= kCGEventFlagMaskSecondaryFn;
       }
     }
 

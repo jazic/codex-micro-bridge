@@ -15,6 +15,7 @@ const MAC_KEYCODES = {
   f14: 107, f10: 109, f12: 111, f15: 113, home: 115, pageup: 116,
   forwarddelete: 117, f4: 118, end: 119, f2: 120, pagedown: 121, f1: 122,
   left: 123, right: 124, down: 125, up: 126,
+  f16: 106, f17: 64, f18: 79, f19: 80, f20: 90,
 };
 
 const WIN_KEYCODES = {
@@ -31,14 +32,14 @@ const WIN_KEYCODES = {
   delete: 0x2E, forwarddelete: 0x2E,
   f1: 0x70, f2: 0x71, f3: 0x72, f4: 0x73, f5: 0x74, f6: 0x75,
   f7: 0x76, f8: 0x77, f9: 0x78, f10: 0x79, f11: 0x7A, f12: 0x7B,
-  f13: 0x7C, f14: 0x7D, f15: 0x7E,
+  f13: 0x7C, f14: 0x7D, f15: 0x7E, f16: 0x7F, f17: 0x80, f18: 0x81, f19: 0x82, f20: 0x83,
   ';': 0xBA, '=': 0xBB, ',': 0xBC, '-': 0xBD, '.': 0xBE, '/': 0xBF,
   '`': 0xC0, '[': 0xDB, '\\': 0xDC, ']': 0xDD, "'": 0xDE,
 };
 
 export function parseShortcutString(spec, platform = process.platform) {
   if (!spec || typeof spec !== 'string') return null;
-  const parts = spec.split('+').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const parts = spec.split('+').map((s) => s.replace(/\s+/g, '').toLowerCase()).filter(Boolean);
   if (!parts.length) return null;
   const key = parts[parts.length - 1];
   const isWin = platform === 'win32';
@@ -58,6 +59,9 @@ export function parseShortcutString(spec, platform = process.platform) {
       else if (['ctrl', 'control'].includes(mod)) flags.push('ctrl');
     }
   }
+  // A real F-key carries the macOS fn flag, and apps such as Fluid Voice match on it exactly.
+  // F1 to F12 keep being sent without it, as before.
+  if (!isWin && /^f(1[3-9]|20)$/.test(key)) flags.push('fn');
   return { keyCode, flags };
 }
 
@@ -184,7 +188,7 @@ export class ActionExecutor {
         }
         return { executed: false, reason: 'empty_text' };
       case 'custom_shortcut':
-        if (binding.shortcut) {
+        if (parseShortcutString(binding.shortcut)) {
           this.driver.focusPrimary?.();
           setTimeout(() => this.sendShortcut(String(binding.shortcut)), 50);
           return { executed: true, action };

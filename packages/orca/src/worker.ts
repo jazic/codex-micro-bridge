@@ -390,6 +390,9 @@ function snapshotState(): MicroState {
         updatedAt: e.updatedAt || 0
       })),
     rpcLogs: rpcLogs.slice(0, 20),
+    unreadableShortcuts: Object.entries<any>(config.keyBindings || {})
+      .filter(([, b]) => b?.action === 'custom_shortcut' && String(b.shortcut || '').trim() && !parseShortcutString(b.shortcut))
+      .map(([key]) => key),
     config: {
       layoutView: config.layoutView || 'auto',
       brightness: config.brightness,

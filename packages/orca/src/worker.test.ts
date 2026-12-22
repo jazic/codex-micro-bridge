@@ -345,3 +345,13 @@ test('parses shortcuts for darwin and win32 platforms', () => {
   assert.deepEqual(parseShortcutString('escape', 'win32'), { keyCode: 0x1B, flags: [] })
   assert.deepEqual(parseShortcutString('win+h', 'win32'), { keyCode: 0x48, flags: ['win'] })
 })
+
+test('tells the panel which custom shortcuts it cannot read', async () => {
+  const worker = await mountWorker(main, { host: mockHost({ results: RESULTS }) })
+  const save = (shortcut: string) =>
+    worker.request('micro.saveConfig', { patch: { keyBindings: { mic_wide: { action: 'custom_shortcut', shortcut } } } }) as Promise<any>
+  assert.deepEqual((await save('f99')).unreadableShortcuts, ['mic_wide'])
+  assert.deepEqual((await save('F 18')).unreadableShortcuts, [])
+  assert.deepEqual((await save('')).unreadableShortcuts, [])
+  await worker.deactivate()
+})

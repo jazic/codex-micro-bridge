@@ -109,6 +109,7 @@ export interface MicroState {
   /** Why the last bot key press did not open its chat. */
   botError?: { slot: number; message: string } | null
   rpcLogs?: { dir: string; summary: string; at: number }[]
+  unreadableShortcuts?: string[]
   lastKeyEvent: { logicalKey: string | null; rawKey: string; at: number } | null
   slots: MicroSlot[]
   config: MicroConfigView

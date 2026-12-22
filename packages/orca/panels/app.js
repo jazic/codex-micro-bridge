@@ -645,6 +645,7 @@
     if (keyChanged || document.activeElement !== $('insp-shortcut')) {
       $('insp-shortcut').value = binding.shortcut || '';
     }
+    $('insp-shortcut-error').hidden = !appState?.unreadableShortcuts?.includes(selectedLogical);
 
     $('insp-slot-agent-wrap').hidden = !isAgentSlot;
     $('bot-legend').hidden = !slotMeta?.tasks;

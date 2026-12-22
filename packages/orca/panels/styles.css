@@ -749,6 +749,11 @@ body {
   color: var(--cm-muted);
 }
 
+.field-error {
+  color: var(--cm-text);
+  font-weight: 600;
+}
+
 .inline-field {
   display: flex;
   align-items: center;
