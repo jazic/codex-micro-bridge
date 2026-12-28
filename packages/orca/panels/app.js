@@ -139,25 +139,64 @@
     }
   }
 
+  function isSafeGithubReleaseUrl(url) {
+    if (typeof url !== 'string' || !url.startsWith('https://github.com/')) return false;
+    try {
+      const parsed = new URL(url);
+      return parsed.protocol === 'https:' && parsed.hostname === 'github.com';
+    } catch {
+      return false;
+    }
+  }
+
   function renderBattery() {
     const icon = $('battery-icon');
     const txt = $('battery-text');
     const pct = appState?.batteryPct;
+    icon.textContent = '';
     if (pct === null || pct === undefined) {
-      icon.innerHTML = '';
       txt.textContent = appState?.connected ? 'Reading…' : '—';
       return;
     }
     const fillW = Math.max(1, Math.round((Math.min(100, Math.max(0, pct)) / 100) * 16));
-    const bolt = appState?.isCharging
-      ? '<path d="M12 2L9.5 7H12L10 11" stroke="#22c55e" stroke-width="1.3" fill="none"/>'
-      : '';
-    icon.innerHTML = `<svg width="24" height="12" viewBox="0 0 24 12" fill="none">
-      <rect x="0.75" y="1" width="19.5" height="10" rx="2.2" stroke="currentColor" stroke-width="1.2"/>
-      <rect x="2.5" y="2.75" width="${fillW}" height="6.5" rx="1" fill="currentColor"/>
-      <rect x="21" y="3.8" width="2" height="4.4" rx="0.8" fill="currentColor"/>
-      ${bolt}
-    </svg>`;
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('width', '24');
+    svg.setAttribute('height', '12');
+    svg.setAttribute('viewBox', '0 0 24 12');
+    svg.setAttribute('fill', 'none');
+    const outer = document.createElementNS(ns, 'rect');
+    outer.setAttribute('x', '0.75');
+    outer.setAttribute('y', '1');
+    outer.setAttribute('width', '19.5');
+    outer.setAttribute('height', '10');
+    outer.setAttribute('rx', '2.2');
+    outer.setAttribute('stroke', 'currentColor');
+    outer.setAttribute('stroke-width', '1.2');
+    const fill = document.createElementNS(ns, 'rect');
+    fill.setAttribute('x', '2.5');
+    fill.setAttribute('y', '2.75');
+    fill.setAttribute('width', String(fillW));
+    fill.setAttribute('height', '6.5');
+    fill.setAttribute('rx', '1');
+    fill.setAttribute('fill', 'currentColor');
+    const tip = document.createElementNS(ns, 'rect');
+    tip.setAttribute('x', '21');
+    tip.setAttribute('y', '3.8');
+    tip.setAttribute('width', '2');
+    tip.setAttribute('height', '4.4');
+    tip.setAttribute('rx', '0.8');
+    tip.setAttribute('fill', 'currentColor');
+    svg.append(outer, fill, tip);
+    if (appState?.isCharging) {
+      const bolt = document.createElementNS(ns, 'path');
+      bolt.setAttribute('d', 'M12 2L9.5 7H12L10 11');
+      bolt.setAttribute('stroke', '#22c55e');
+      bolt.setAttribute('stroke-width', '1.3');
+      bolt.setAttribute('fill', 'none');
+      svg.appendChild(bolt);
+    }
+    icon.appendChild(svg);
     txt.textContent = `${pct}%${appState?.isCharging ? ' ⚡' : ''}`;
   }
 
@@ -283,7 +322,7 @@
 
   function renderCodexPad() {
     const host = $('pad-codex');
-    host.innerHTML = '';
+    host.textContent = '';
 
     for (const cell of CODEX_ROWS_1_TO_3) {
       if (cell.kind === 'stick') {
@@ -362,7 +401,11 @@
     dotCell.className = 'stick-cell';
     const dots = document.createElement('div');
     dots.className = 'stick-dots';
-    dots.innerHTML = '<span style="background:#eab308"></span><span style="background:#3b82f6"></span><span style="background:#22c55e"></span>';
+    for (const color of ['#eab308', '#3b82f6', '#22c55e']) {
+      const s = document.createElement('span');
+      s.style.backgroundColor = color;
+      dots.appendChild(s);
+    }
     const fnPuck = document.createElement('button');
     fnPuck.type = 'button';
     fnPuck.className = 'stick-puck';
@@ -379,7 +422,13 @@
         m.className = 'keycap';
         if (selectedLogical === k) m.classList.add('selected');
         if (isLivePressed(k)) m.classList.add('live-press');
-        m.innerHTML = `<span class="key-glyph">${k === 'mic_left' ? '🎤' : '✦'}</span><span class="key-mini">${code} · ${actionShort(k)}</span>`;
+        const glyph = document.createElement('span');
+        glyph.className = 'key-glyph';
+        glyph.textContent = k === 'mic_left' ? '🎤' : '✦';
+        const mini = document.createElement('span');
+        mini.className = 'key-mini';
+        mini.textContent = `${code} · ${actionShort(k)}`;
+        m.append(glyph, mini);
         m.title = `${title} · ${actionShort(k)}`;
         m.addEventListener('click', () => selectKey(k, null, title));
         host.appendChild(m);
@@ -390,7 +439,13 @@
       m.className = 'keycap span-2w';
       if (selectedLogical === 'mic_wide') m.classList.add('selected');
       if (isLivePressed('mic_wide')) m.classList.add('live-press');
-      m.innerHTML = `<span class="key-glyph">🎤</span><span class="key-mini">C5 · ${actionShort('mic_wide')}</span>`;
+      const glyph = document.createElement('span');
+      glyph.className = 'key-glyph';
+      glyph.textContent = '🎤';
+      const mini = document.createElement('span');
+      mini.className = 'key-mini';
+      mini.textContent = `C5 · ${actionShort('mic_wide')}`;
+      m.append(glyph, mini);
       m.title = `C5 · ${actionShort('mic_wide')}`;
       m.addEventListener('click', () => selectKey('mic_wide', null, 'Command Key C5 (🎤)'));
       host.appendChild(m);
@@ -401,7 +456,13 @@
     c7Btn.className = 'keycap';
     if (selectedLogical === 'cmd_agy') c7Btn.classList.add('selected');
     if (isLivePressed('cmd_agy')) c7Btn.classList.add('live-press');
-    c7Btn.innerHTML = `<span class="key-glyph">❖</span><span class="key-mini">C7 · ${actionShort('cmd_agy')}</span>`;
+    const c7Glyph = document.createElement('span');
+    c7Glyph.className = 'key-glyph';
+    c7Glyph.textContent = '❖';
+    const c7Mini = document.createElement('span');
+    c7Mini.className = 'key-mini';
+    c7Mini.textContent = `C7 · ${actionShort('cmd_agy')}`;
+    c7Btn.append(c7Glyph, c7Mini);
     c7Btn.title = `C7 · ${actionShort('cmd_agy')}`;
     c7Btn.addEventListener('click', () => selectKey('cmd_agy', null, 'Command Key C7 (Orca)'));
     host.appendChild(c7Btn);
@@ -409,7 +470,7 @@
 
   function renderMade90Pad() {
     const host = $('pad-made90');
-    host.innerHTML = '';
+    host.textContent = '';
 
     const physMap = appState?.config?.made90PhysicalMap || {};
     const wrap = document.createElement('div');
@@ -429,7 +490,11 @@
       key.disabled = true;
       key.className = 'dock-key';
       key.title = `${label} (MADE90 driver key, not mapped in Codex Mode)`;
-      key.innerHTML = '<span class="dock-key-led"></span><span>N/A</span>';
+      const keyLed = document.createElement('span');
+      keyLed.className = 'dock-key-led';
+      const keyTxt = document.createElement('span');
+      keyTxt.textContent = 'N/A';
+      key.append(keyLed, keyTxt);
       item.append(cap, key);
       dockRow.appendChild(item);
     }
@@ -445,7 +510,9 @@
       knob.disabled = true;
       knob.className = 'dock-knob disabled';
       knob.title = 'OPTION I (ambient light control knob, not mapped in Codex Mode)';
-      knob.innerHTML = '<span>N/A</span>';
+      const knobTxt = document.createElement('span');
+      knobTxt.textContent = 'N/A';
+      knob.appendChild(knobTxt);
       item.append(cap, knob);
       dockRow.appendChild(item);
     }
@@ -465,7 +532,12 @@
         knob.classList.add('live-press');
       }
       knob.title = `OPTION II → Codex [${roleBadge(knobLogical)}] (${actionShort(knobLogical)})`;
-      knob.innerHTML = `<strong>${roleBadge(knobLogical)}</strong><span class="knob-sub">${actionShort(knobLogical)}</span>`;
+      const knobStrong = document.createElement('strong');
+      knobStrong.textContent = roleBadge(knobLogical);
+      const knobSub = document.createElement('span');
+      knobSub.className = 'knob-sub';
+      knobSub.textContent = actionShort(knobLogical);
+      knob.append(knobStrong, knobSub);
       knob.addEventListener('click', () => selectKey(knobLogical, 'knob', 'MADE90 Top-Right Knob (OPTION II)'));
       item.append(cap, knob);
       dockRow.appendChild(item);
@@ -488,12 +560,19 @@
       if (item.isNumSwitch) {
         btn.disabled = true;
         btn.classList.add('m90-mode-switch');
-        btn.innerHTML = `
-          <div class="m90-top">
-            <span class="m90-num-dot">••</span>
-            <span class="m90-codex-pill">Mode</span>
-          </div>
-          <span class="m90-action">Fn+Num</span>`;
+        const modeTop = document.createElement('div');
+        modeTop.className = 'm90-top';
+        const numDot = document.createElement('span');
+        numDot.className = 'm90-num-dot';
+        numDot.textContent = '••';
+        const modePill = document.createElement('span');
+        modePill.className = 'm90-codex-pill';
+        modePill.textContent = 'Mode';
+        modeTop.append(numDot, modePill);
+        const modeAct = document.createElement('span');
+        modeAct.className = 'm90-action';
+        modeAct.textContent = 'Fn+Num';
+        btn.append(modeTop, modeAct);
         btn.title = 'Fn + Num Lock toggles Standard / Codex Mode (hardware fixed, not remappable)';
         grid.appendChild(btn);
         continue;
@@ -583,7 +662,7 @@
 
     const actionSelect = $('insp-action');
     if (keyChanged) {
-      actionSelect.innerHTML = '';
+      actionSelect.textContent = '';
       if (selectedLogical.startsWith('agent_')) {
         const idx = Number(selectedLogical.slice(6));
         const opt = document.createElement('option');
@@ -615,7 +694,7 @@
     const targetSel = $('insp-logical-target');
     if (isMade90Phys) {
       if (keyChanged) {
-        targetSel.innerHTML = '';
+        targetSel.textContent = '';
         for (const [k, meta] of Object.entries(LOGICAL_ROLE_META)) {
           const opt = document.createElement('option');
           opt.value = k;
@@ -662,7 +741,7 @@
       const agentSig = `${selectedLogical}|${pinnedId}|${JSON.stringify(bots)}|${avail.map((a) => `${a.id}:${a.title}:${a.phase}`).join('|')}`;
       if ((keyChanged || agentSig !== lastAgentListSig) && document.activeElement !== agentSel) {
         lastAgentListSig = agentSig;
-        agentSel.innerHTML = '';
+        agentSel.textContent = '';
         const emptyOpt = document.createElement('option');
         emptyOpt.value = '';
         emptyOpt.textContent = '(Auto-assign · fills dynamically by sort order)';
@@ -720,15 +799,23 @@
       }
     }
     const slotsEl = $('slot-list');
-    slotsEl.innerHTML = '';
+    slotsEl.textContent = '';
     for (const s of appState?.slots || []) {
       const div = document.createElement('div');
       div.className = 'slot-chip';
-      const titleText = s.workspaceName ? `${s.workspaceName} · ${s.title}` : s.title;
-      div.innerHTML = `<span class="led-dot" style="background:${s.colorHex}"></span>
-        <strong>${s.label}</strong>
-        <span class="slot-name" title="${titleText}">${titleText}</span>
-        <span>${s.phaseLabel}${s.pinned ? '📌' : ''}</span>`;
+      const titleText = s.workspaceName ? `${s.workspaceName} · ${s.title}` : (s.title || '');
+      const dot = document.createElement('span');
+      dot.className = 'led-dot';
+      dot.style.backgroundColor = s.colorHex || '';
+      const labelEl = document.createElement('strong');
+      labelEl.textContent = s.label || '';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'slot-name';
+      nameEl.setAttribute('title', titleText);
+      nameEl.textContent = titleText;
+      const phaseEl = document.createElement('span');
+      phaseEl.textContent = `${s.phaseLabel || ''}${s.pinned ? '📌' : ''}`;
+      div.append(dot, labelEl, nameEl, phaseEl);
       if (s.agentId) {
         div.title = `Click to focus and open ${titleText}`;
         div.addEventListener('click', () => {
@@ -910,7 +997,7 @@
       if (res?.ok) {
         if (res.hasUpdate) {
           if (hint) hint.textContent = `Update available: v${res.latestVersion} (current: v${res.currentVersion})`;
-          if (link && res.releaseUrl) {
+          if (link && isSafeGithubReleaseUrl(res.releaseUrl)) {
             link.href = res.releaseUrl;
             link.hidden = false;
           }

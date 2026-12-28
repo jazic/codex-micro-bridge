@@ -92,9 +92,15 @@ function openDevice(helper) {
     setTimeout(() => reject(new Error('No Codex Micro found in 5 seconds.')), 5000).unref();
   });
   createInterface({ input: proc.stdout }).on('line', (line) => {
-    const msg = JSON.parse(line);
+    let msg;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'device_connected') {
-      if (msg.device.deviceKind === 'codex_micro') onConnected();
+      if (msg.device?.deviceKind === 'codex_micro') onConnected();
       return;
     }
     const reply = msg.type === 'rpc_rx' ? msg.json : null;
@@ -116,9 +122,14 @@ function openDevice(helper) {
 }
 
 function othersRunning() {
-  const list = execFileSync('/bin/ps', ['-axo', 'comm='], { encoding: 'utf8' }).split('\n');
-  const names = { 'input.app/Contents/MacOS/input': 'the input app', 'ChatGPT.app/Contents/MacOS/ChatGPT': 'ChatGPT', 'codex-micro-hid': 'the Orca plugin' };
-  return Object.keys(names).filter((n) => list.some((c) => c.endsWith(n))).map((n) => names[n]);
+  if (process.platform !== 'darwin') return [];
+  try {
+    const list = execFileSync('/bin/ps', ['-axo', 'comm='], { encoding: 'utf8' }).split('\n');
+    const names = { 'input.app/Contents/MacOS/input': 'the input app', 'ChatGPT.app/Contents/MacOS/ChatGPT': 'ChatGPT', 'codex-micro-hid': 'the Orca plugin' };
+    return Object.keys(names).filter((n) => list.some((c) => c.endsWith(n))).map((n) => names[n]);
+  } catch {
+    return [];
+  }
 }
 
 async function main(args) {
@@ -172,8 +183,8 @@ async function main(args) {
 function saveBackup(raw) {
   const dir = join(homedir(), '.config', 'codex-micro-orca', 'keymap-backups');
   const backup = join(dir, `keymap-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(backup, raw, { flag: 'wx' });
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  writeFileSync(backup, raw, { flag: 'wx', mode: 0o600 });
   console.log(`\nBackup: ${backup}\nUndo:   node scripts/layer2-keys.mjs --restore '${backup}'`);
 }
 

@@ -44,23 +44,66 @@ function openLink(url: string): Promise<void> {
 // Tests replace these.
 export const cli = { run: runOrca, openLink }
 
-export function parseBotTarget(id: string | null | undefined): { botId: string; chatId: string | null } | null {
-  const m = /^(?:bot:([^:]+)|botchat:([^:]+):(.+))$/.exec(id || '')
-  return m ? { botId: m[1] || m[2], chatId: m[3] || null } : null
+// Reject leading `-`, whitespace, and control characters while allowing real Orca IDs, UUIDs, and session IDs.
+const SAFE_BOT_ID_RE = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/
+const SAFE_CHAT_ID_RE = /^[A-Za-z0-9_][A-Za-z0-9._:-]{0,255}$/
+const SAFE_SERVER_NAME_RE = /^[A-Za-z0-9_][A-Za-z0-9._:-]{0,127}$/
+const SAFE_AGENT_ID_RE = /^[A-Za-z0-9_][A-Za-z0-9._:-]{0,255}$/
+
+export function isSafeBotId(value: unknown): value is string {
+  return typeof value === 'string' && SAFE_BOT_ID_RE.test(value)
 }
 
-const chatsOf = async (botId: string): Promise<any[]> => (await cli.run(['bot', 'chats', '--bot', botId])).chats || []
+export function isSafeChatId(value: unknown): value is string {
+  return typeof value === 'string' && SAFE_CHAT_ID_RE.test(value)
+}
+
+export function isSafeServerName(value: unknown): value is string {
+  return typeof value === 'string' && SAFE_SERVER_NAME_RE.test(value)
+}
+
+export function parseBotTarget(id: string | null | undefined): { botId: string; chatId: string | null } | null {
+  const m = /^(?:bot:([^:]+)|botchat:([^:]+):(.+))$/.exec(id || '')
+  if (!m) return null
+  const botId = m[1] || m[2]
+  const chatId = m[3] || null
+  if (!isSafeBotId(botId)) return null
+  if (chatId !== null && !isSafeChatId(chatId)) return null
+  return { botId, chatId }
+}
+
+export function isSafeAgentId(value: unknown): value is string {
+  if (typeof value !== 'string' || !value) return false
+  if (value.startsWith('bot:') || value.startsWith('botchat:')) {
+    return parseBotTarget(value) !== null
+  }
+  return SAFE_AGENT_ID_RE.test(value)
+}
+
+const chatsOf = async (botId: string): Promise<any[]> => {
+  if (!isSafeBotId(botId)) throw new Error('Invalid bot identifier')
+  return (await cli.run(['bot', 'chats', '--bot', botId])).chats || []
+}
 
 export async function loadBots(previous: MicroBot[]): Promise<MicroBot[]> {
   const { bots = [], unreachable = [] } = await cli.run(['bot', 'list'])
   // A server that is down drops its bots from the list; keep the ones already known.
   const missing = previous.filter((p) => unreachable.some((s: any) => s.name === p.server) && !bots.some((b: any) => b.id === p.id))
+  const validBots = bots.filter((b: any) => {
+    if (!isSafeBotId(String(b?.id ?? ''))) return false
+    const serverName = b?.server?.name
+    if (serverName !== undefined && serverName !== null && serverName !== '' && !isSafeServerName(String(serverName))) {
+      return false
+    }
+    return true
+  })
   const loaded: MicroBot[] = await Promise.all(
-    bots.map(async (b: any): Promise<MicroBot> => {
-      const bot: MicroBot = { id: String(b.id), name: String(b.name), server: b.server?.name || null, homeChatId: null, chats: [] }
+    validBots.map(async (b: any): Promise<MicroBot> => {
+      const serverName = b.server?.name ? String(b.server.name) : null
+      const bot: MicroBot = { id: String(b.id), name: String(b.name), server: serverName, homeChatId: null, chats: [] }
       if (bot.server) return bot
       try {
-        const chats = await chatsOf(bot.id)
+        const chats = (await chatsOf(bot.id)).filter((c) => isSafeChatId(String(c?.id ?? '')))
         bot.homeChatId = chats.find((c) => c.home)?.id || null
         bot.chats = chats.filter((c) => !c.home).map((c) => ({ id: String(c.id), title: String(c.title || 'Untitled chat') }))
         return bot
@@ -84,7 +127,9 @@ export async function openBotTarget(id: string, stillWanted: () => boolean = () 
     // Home chats get replaced, so look the current one up on every press.
     if (!chatId) chatId = (await chatsOf(target.botId)).find((c) => c.home)?.id || null
     if (!chatId) throw new Error('This bot has no Home chat right now.')
+    if (!isSafeChatId(chatId)) throw new Error('Invalid chat identifier.')
     if (!stillWanted()) return null
+    // `orca bot chats open` does not accept `--`, so strict leading-`-` rejection above guards positional `chatId`.
     const opened = await cli.run(['bot', 'chats', 'open', chatId, '--bot', target.botId, '--focus'])
     if (!opened?.focused) throw new Error('Orca opened the chat but could not switch to it.')
     return stillWanted() ? 'focused' : null
@@ -120,6 +165,8 @@ export interface BotWork {
 }
 
 export async function loadBotWork(bot: MicroBot): Promise<BotWork> {
+  if (!isSafeBotId(bot.id)) return { counts: null, state: '' }
+  if (bot.server && !isSafeServerName(bot.server)) return { counts: null, state: '' }
   const env = bot.server ? ['--environment', bot.server] : []
   const homeState = async () => {
     const [{ chats = [] }, states] = await Promise.all([cli.run(['bot', 'chats', '--bot', bot.id, ...env]), loadChatStates(env)])

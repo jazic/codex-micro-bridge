@@ -71,6 +71,7 @@ static void PostKey(CGKeyCode keyCode, CGEventFlags flags, bool down) {
 @property(nonatomic, assign) IOHIDManagerRef configManager;
 @property(nonatomic, assign) IOHIDDeviceRef activeDevice;
 @property(nonatomic, assign) IOHIDDeviceRef configDevice;
+@property(nonatomic, strong) NSObject *deviceLock;
 @property(nonatomic, strong) NSMutableData *inputReportBuffer;
 @property(nonatomic, strong) NSMutableData *configInputBuffer;
 @property(nonatomic, strong) NSMutableData *rxLineBuffer;
@@ -238,6 +239,7 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
     _activeLayer = -1;
     _baseLayerQueried = 0;
     _hidQueue = dispatch_queue_create("com.codexmicro.hid", DISPATCH_QUEUE_SERIAL);
+    _deviceLock = [[NSObject alloc] init];
     _frontmostApp = @"";
     _frontmostBundleId = @"";
     _frontmostHost = @"";
@@ -264,11 +266,49 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
   }
 }
 
+- (IOHIDDeviceRef)copyActiveDevice {
+  @synchronized(self.deviceLock) {
+    if (self.activeDevice != NULL) {
+      CFRetain(self.activeDevice);
+      return self.activeDevice;
+    }
+    return NULL;
+  }
+}
+
+- (IOHIDDeviceRef)copyConfigDevice {
+  @synchronized(self.deviceLock) {
+    if (self.configDevice != NULL) {
+      CFRetain(self.configDevice);
+      return self.configDevice;
+    }
+    return NULL;
+  }
+}
+
+- (BOOL)hasActiveDevice {
+  @synchronized(self.deviceLock) {
+    return self.activeDevice != NULL;
+  }
+}
+
+- (BOOL)hasConfigDevice {
+  @synchronized(self.deviceLock) {
+    return self.configDevice != NULL;
+  }
+}
+
 - (void)emitStatus {
+  BOOL connected = NO;
+  BOOL configConnected = NO;
+  @synchronized(self.deviceLock) {
+    connected = (self.activeDevice != NULL);
+    configConnected = (self.configDevice != NULL);
+  }
   NSMutableDictionary *payload = [NSMutableDictionary dictionary];
   payload[@"type"] = @"status";
-  payload[@"connected"] = @(self.activeDevice != NULL);
-  payload[@"configConnected"] = @(self.configDevice != NULL);
+  payload[@"connected"] = @(connected);
+  payload[@"configConnected"] = @(configConnected);
   payload[@"inputMonitoring"] = InputMonitoringStatusString();
   payload[@"accessibility"] = @(AXIsProcessTrusted());
   payload[@"screenLocked"] = @(self.screenLocked);
@@ -276,7 +316,7 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
   payload[@"frontmostBundleId"] = self.frontmostBundleId ?: @"";
   payload[@"frontmostHost"] = self.frontmostHost ?: @"";
   payload[@"codexPid"] = @((long long)FindRunningCodexPid());
-  if (self.activeDevice != NULL) {
+  if (connected) {
     payload[@"device"] = [self.deviceInfo copy];
   } else {
     payload[@"device"] = [NSNull null];
@@ -285,13 +325,22 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
 }
 
 - (void)attachDevice:(IOHIDDeviceRef)device {
-  if (self.activeDevice == device) {
-    return;
-  }
-  if (self.activeDevice != NULL) {
-    IOHIDDeviceClose(self.activeDevice, kIOHIDOptionsTypeNone);
-    CFRelease(self.activeDevice);
+  IOHIDDeviceRef previous = NULL;
+  @synchronized(self.deviceLock) {
+    if (self.activeDevice == device) {
+      return;
+    }
+    previous = self.activeDevice;
     self.activeDevice = NULL;
+  }
+  if (previous != NULL) {
+    IOHIDDeviceRegisterInputReportCallback(
+        previous, (uint8_t *)self.inputReportBuffer.mutableBytes,
+        (CFIndex)self.inputReportBuffer.length, NULL, NULL);
+    dispatch_async(self.hidQueue, ^{
+      IOHIDDeviceClose(previous, kIOHIDOptionsTypeNone);
+      CFRelease(previous);
+    });
   }
 
   IOReturn openRet = IOHIDDeviceOpen(device, kIOHIDOptionsTypeNone);
@@ -307,7 +356,9 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
   }
 
   CFRetain(device);
-  self.activeDevice = device;
+  @synchronized(self.deviceLock) {
+    self.activeDevice = device;
+  }
   [self.rxLineBuffer setLength:0];
 
   NSString *product = CopyDeviceStringProperty(device, CFSTR(kIOHIDProductKey));
@@ -356,28 +407,43 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
 }
 
 - (void)detachDevice:(IOHIDDeviceRef)device {
-  if (self.activeDevice != device) {
-    return;
+  IOHIDDeviceRef old = NULL;
+  @synchronized(self.deviceLock) {
+    if (self.activeDevice != device || device == NULL) {
+      return;
+    }
+    old = self.activeDevice;
+    self.activeDevice = NULL;
   }
   IOHIDDeviceRegisterInputReportCallback(
-      device, (uint8_t *)self.inputReportBuffer.mutableBytes,
+      old, (uint8_t *)self.inputReportBuffer.mutableBytes,
       (CFIndex)self.inputReportBuffer.length, NULL, NULL);
-  IOHIDDeviceClose(device, kIOHIDOptionsTypeNone);
-  CFRelease(self.activeDevice);
-  self.activeDevice = NULL;
   [self.rxLineBuffer setLength:0];
   [self.deviceInfo removeAllObjects];
   EmitJSON(@{@"type" : @"device_disconnected"});
+  dispatch_async(self.hidQueue, ^{
+    IOHIDDeviceClose(old, kIOHIDOptionsTypeNone);
+    CFRelease(old);
+  });
 }
 
 - (void)attachConfigDevice:(IOHIDDeviceRef)device {
-  if (self.configDevice == device) {
-    return;
-  }
-  if (self.configDevice != NULL) {
-    IOHIDDeviceClose(self.configDevice, kIOHIDOptionsTypeNone);
-    CFRelease(self.configDevice);
+  IOHIDDeviceRef previous = NULL;
+  @synchronized(self.deviceLock) {
+    if (self.configDevice == device) {
+      return;
+    }
+    previous = self.configDevice;
     self.configDevice = NULL;
+  }
+  if (previous != NULL) {
+    IOHIDDeviceRegisterInputReportCallback(
+        previous, (uint8_t *)self.configInputBuffer.mutableBytes,
+        (CFIndex)self.configInputBuffer.length, NULL, NULL);
+    dispatch_async(self.hidQueue, ^{
+      IOHIDDeviceClose(previous, kIOHIDOptionsTypeNone);
+      CFRelease(previous);
+    });
   }
 
   IOReturn openRet = IOHIDDeviceOpen(device, kIOHIDOptionsTypeNone);
@@ -386,7 +452,9 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
   }
 
   CFRetain(device);
-  self.configDevice = device;
+  @synchronized(self.deviceLock) {
+    self.configDevice = device;
+  }
   self.configRoute = 0x0001;
   self.configRouteConfirmed = NO;
 
@@ -405,16 +473,22 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
 }
 
 - (void)detachConfigDevice:(IOHIDDeviceRef)device {
-  if (self.configDevice != device) {
-    return;
+  IOHIDDeviceRef old = NULL;
+  @synchronized(self.deviceLock) {
+    if (self.configDevice != device || device == NULL) {
+      return;
+    }
+    old = self.configDevice;
+    self.configDevice = NULL;
   }
   IOHIDDeviceRegisterInputReportCallback(
-      device, (uint8_t *)self.configInputBuffer.mutableBytes,
+      old, (uint8_t *)self.configInputBuffer.mutableBytes,
       (CFIndex)self.configInputBuffer.length, NULL, NULL);
-  IOHIDDeviceClose(device, kIOHIDOptionsTypeNone);
-  CFRelease(self.configDevice);
-  self.configDevice = NULL;
   self.configRouteConfirmed = NO;
+  dispatch_async(self.hidQueue, ^{
+    IOHIDDeviceClose(old, kIOHIDOptionsTypeNone);
+    CFRelease(old);
+  });
 }
 
 - (BOOL)sendConfigFrameModule:(uint8_t)module
@@ -422,7 +496,11 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
                       payload:(const uint8_t *)payload
                     payloadLen:(size_t)payloadLen
                         route:(uint16_t)route {
-  if (!self.configDevice || payloadLen > 56) {
+  if (payloadLen > 56) {
+    return NO;
+  }
+  IOHIDDeviceRef dev = [self copyConfigDevice];
+  if (!dev) {
     return NO;
   }
   uint8_t frame[kReportSize];
@@ -439,8 +517,9 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
   if (payload && payloadLen > 0) {
     memcpy(&frame[8], payload, payloadLen);
   }
-  IOReturn ret = IOHIDDeviceSetReport(self.configDevice, kIOHIDReportTypeOutput, 0,
+  IOReturn ret = IOHIDDeviceSetReport(dev, kIOHIDReportTypeOutput, 0,
                                       frame, (CFIndex)sizeof(frame));
+  CFRelease(dev);
   return ret == kIOReturnSuccess;
 }
 
@@ -469,7 +548,7 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
 }
 
 - (void)startMade90KeymapRead {
-  if (!self.configDevice) {
+  if (![self hasConfigDevice]) {
     return;
   }
   self.keymapEmitted = NO;
@@ -486,7 +565,7 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
   if (!self.configRouteConfirmed) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(450 * NSEC_PER_MSEC)),
                    self.hidQueue, ^{
-                     if (!self.configRouteConfirmed && self.configDevice && self.configRoute != 0x0000) {
+                     if (!self.configRouteConfirmed && [self hasConfigDevice] && self.configRoute != 0x0000) {
                        self.configRoute = 0x0000;
                        [self sendConfigFrameModule:0x01 cmd:0xAE payload:NULL payloadLen:0 route:0x0000];
                        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(40 * NSEC_PER_MSEC)),
@@ -591,7 +670,8 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
 }
 
 - (BOOL)sendJSONRPCObject:(id)obj rawMode:(BOOL)useRaw errorOut:(NSString **)errOut {
-  if (!self.activeDevice) {
+  IOHIDDeviceRef dev = [self copyActiveDevice];
+  if (!dev) {
     if (errOut) {
       *errOut = @"device_not_connected";
     }
@@ -600,6 +680,7 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
   NSError *jsonErr = nil;
   NSData *jsonData = [NSJSONSerialization dataWithJSONObject:obj options:0 error:&jsonErr];
   if (!jsonData || jsonErr) {
+    CFRelease(dev);
     if (errOut) {
       *errOut = jsonErr.localizedDescription ?: @"json_encode_failed";
     }
@@ -629,9 +710,10 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
       memcpy(&report[3], bytes + offset, chunkLen);
     }
 
-    IOReturn ret = IOHIDDeviceSetReport(self.activeDevice, kIOHIDReportTypeOutput,
+    IOReturn ret = IOHIDDeviceSetReport(dev, kIOHIDReportTypeOutput,
                                         kReportID, report, (CFIndex)sizeof(report));
     if (ret != kIOReturnSuccess) {
+      CFRelease(dev);
       if (errOut) {
         *errOut = [NSString stringWithFormat:@"IOHIDDeviceSetReport failed: 0x%08X", (uint32_t)ret];
       }
@@ -648,6 +730,7 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
       usleep(2000);
     }
   }
+  CFRelease(dev);
   return YES;
 }
 
@@ -811,7 +894,13 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
   }
 
   if ([action isEqualToString:@"activate_app"]) {
-    NSString *name = [cmd[@"name"] isKindOfClass:[NSString class]] ? cmd[@"name"] : @"Antigravity";
+    NSString *rawName = [cmd[@"name"] isKindOfClass:[NSString class]] ? cmd[@"name"] : @"Antigravity";
+    NSString *name = [rawName stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (name.length == 0 || [name hasPrefix:@"-"] ||
+        [name rangeOfCharacterFromSet:[NSCharacterSet controlCharacterSet]].location != NSNotFound) {
+      EmitJSON(@{@"type" : @"cmd_error", @"cmd" : @"activate_app", @"error" : @"invalid_app_name"});
+      return;
+    }
     dispatch_async(dispatch_get_main_queue(), ^{
       NSRunningApplication *front = [NSWorkspace sharedWorkspace].frontmostApplication;
       if (front && ([front.localizedName isEqualToString:name] ||
@@ -947,9 +1036,21 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
     BOOL submit = [cmd[@"submit"] boolValue];
     dispatch_async(dispatch_get_main_queue(), ^{
       NSPasteboard *pb = [NSPasteboard generalPasteboard];
-      NSString *prev = [pb stringForType:NSPasteboardTypeString];
+      NSPasteboardType concealedType = @"org.nspasteboard.ConcealedType";
+      NSPasteboardType transientType = @"org.nspasteboard.TransientType";
+      NSPasteboardType autoGeneratedType = @"org.nspasteboard.AutoGeneratedType";
+      NSArray<NSPasteboardType> *pbTypes = [pb types];
+      BOOL isConcealed = [pbTypes containsObject:concealedType];
+      // Do not read or re-write concealed clipboard secrets back into clipboard history.
+      NSString *prev = isConcealed ? nil : [pb stringForType:NSPasteboardTypeString];
+
+      NSPasteboardItem *injectedItem = [[NSPasteboardItem alloc] init];
+      [injectedItem setString:text forType:NSPasteboardTypeString];
+      [injectedItem setData:[NSData data] forType:transientType];
+      [injectedItem setData:[NSData data] forType:autoGeneratedType];
       [pb clearContents];
-      [pb setString:text forType:NSPasteboardTypeString];
+      [pb writeObjects:@[ injectedItem ]];
+      NSInteger injectedChangeCount = [pb changeCount];
 
       CGEventSourceRef src = CGEventSourceCreate(kCGEventSourceStateHIDSystemState);
       CGEventRef down = CGEventCreateKeyboardEvent(src, 9, true);
@@ -980,14 +1081,20 @@ static void HandleConfigDeviceRemoved(void *context, IOReturn result, void *send
         CFRelease(src);
       }
 
-      if (prev) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(420 * NSEC_PER_MSEC)),
-                       dispatch_get_main_queue(), ^{
-                         NSPasteboard *restorePb = [NSPasteboard generalPasteboard];
-                         [restorePb clearContents];
-                         [restorePb setString:prev forType:NSPasteboardTypeString];
-                       });
-      }
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(420 * NSEC_PER_MSEC)),
+                     dispatch_get_main_queue(), ^{
+                       NSPasteboard *restorePb = [NSPasteboard generalPasteboard];
+                       if ([restorePb changeCount] != injectedChangeCount) {
+                         return;
+                       }
+                       [restorePb clearContents];
+                       if (prev) {
+                         NSPasteboardItem *restoreItem = [[NSPasteboardItem alloc] init];
+                         [restoreItem setString:prev forType:NSPasteboardTypeString];
+                         [restoreItem setData:[NSData data] forType:transientType];
+                         [restorePb writeObjects:@[ restoreItem ]];
+                       }
+                     });
     });
     return;
   }
@@ -1077,7 +1184,7 @@ static void RunProbeSequence(CodexMicroBridge *bridge) {
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(250 * NSEC_PER_MSEC)),
                  dispatch_get_main_queue(), ^{
                    [bridge emitStatus];
-                   if (!bridge.activeDevice) {
+                   if (![bridge hasActiveDevice]) {
                      EmitJSON(@{@"type" : @"probe_done", @"reason" : @"no_matching_device"});
                      bridge.shouldStop = YES;
                      CFRunLoopStop(CFRunLoopGetMain());
@@ -1136,7 +1243,7 @@ static void RunProbeKeymapSequence(CodexMicroBridge *bridge) {
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(250 * NSEC_PER_MSEC)),
                  dispatch_get_main_queue(), ^{
                    [bridge emitStatus];
-                   if (!bridge.configDevice) {
+                   if (![bridge hasConfigDevice]) {
                      EmitJSON(@{@"type" : @"probe_keymap_done", @"reason" : @"no_0xff60_device"});
                      bridge.shouldStop = YES;
                      CFRunLoopStop(CFRunLoopGetMain());
@@ -1280,12 +1387,17 @@ int main(int argc, const char *argv[]) {
       usleep(50000);  // The window server can drop an event whose sender exits at once.
     }
 
-    if (gBridge.activeDevice) {
-      [gBridge detachDevice:gBridge.activeDevice];
+    IOHIDDeviceRef remainingActive = [gBridge copyActiveDevice];
+    if (remainingActive) {
+      [gBridge detachDevice:remainingActive];
+      CFRelease(remainingActive);
     }
-    if (gBridge.configDevice) {
-      [gBridge detachConfigDevice:gBridge.configDevice];
+    IOHIDDeviceRef remainingConfig = [gBridge copyConfigDevice];
+    if (remainingConfig) {
+      [gBridge detachConfigDevice:remainingConfig];
+      CFRelease(remainingConfig);
     }
+    dispatch_sync(gBridge.hidQueue, ^{});
     IOHIDManagerUnscheduleFromRunLoop(mgr, CFRunLoopGetMain(), kCFRunLoopDefaultMode);
     IOHIDManagerClose(mgr, kIOHIDOptionsTypeNone);
     CFRelease(mgr);

@@ -284,17 +284,19 @@ func overlappedWrite(h syscall.Handle, data []byte, wrEv syscall.Handle) error {
 }
 
 type hidManager struct {
-	mu           sync.Mutex
-	mainEp       *hidEndpoint
-	mainWrEv     syscall.Handle
-	configEp     *hidEndpoint
-	configWrEv   syscall.Handle
-	parser       *configParser
-	probeMode    bool
-	probeKeymap  bool
-	rawFrameMode bool
-	stopCh       chan struct{}
-	stopEv       syscall.Handle
+	mu            sync.Mutex
+	mainWriteMu   sync.Mutex
+	configWriteMu sync.Mutex
+	mainEp        *hidEndpoint
+	mainWrEv      syscall.Handle
+	configEp      *hidEndpoint
+	configWrEv    syscall.Handle
+	parser        *configParser
+	probeMode     bool
+	probeKeymap   bool
+	rawFrameMode  bool
+	stopCh        chan struct{}
+	stopEv        syscall.Handle
 }
 
 func newHIDManager(probeMode, probeKeymap, rawFrameMode bool) *hidManager {
@@ -312,8 +314,13 @@ func newHIDManager(probeMode, probeKeymap, rawFrameMode bool) *hidManager {
 func (m *hidManager) closeAll() {
 	procSetEvent.Call(uintptr(m.stopEv))
 	close(m.stopCh)
+
+	m.mainWriteMu.Lock()
+	m.configWriteMu.Lock()
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	defer m.configWriteMu.Unlock()
+	defer m.mainWriteMu.Unlock()
 	if m.mainEp != nil {
 		syscall.CloseHandle(m.mainEp.handle)
 		m.mainEp = nil
@@ -368,11 +375,14 @@ func (m *hidManager) sendRPC(obj any, rawMode bool) error {
 	if err != nil {
 		return err
 	}
+	m.mainWriteMu.Lock()
+	defer m.mainWriteMu.Unlock()
+
 	m.mu.Lock()
 	ep := m.mainEp
 	wrEv := m.mainWrEv
 	m.mu.Unlock()
-	if ep == nil {
+	if ep == nil || wrEv == 0 {
 		return errors.New("device_not_connected")
 	}
 	outLen := int(ep.caps.OutputReportByteLength)
@@ -394,11 +404,14 @@ func (m *hidManager) sendRPC(obj any, rawMode bool) error {
 }
 
 func (m *hidManager) sendConfigFrame(module, cmd byte, payload []byte, route uint16) bool {
+	m.configWriteMu.Lock()
+	defer m.configWriteMu.Unlock()
+
 	m.mu.Lock()
 	ep := m.configEp
 	wrEv := m.configWrEv
 	m.mu.Unlock()
-	if ep == nil {
+	if ep == nil || wrEv == 0 {
 		return false
 	}
 	frame := buildConfigFrame(module, cmd, payload, route)
@@ -509,7 +522,9 @@ func (m *hidManager) runMainReader(ep *hidEndpoint) {
 		}
 	}
 
+	m.mainWriteMu.Lock()
 	m.mu.Lock()
+	disconnected := false
 	if m.mainEp == ep {
 		syscall.CloseHandle(ep.handle)
 		if m.mainWrEv != 0 {
@@ -517,11 +532,13 @@ func (m *hidManager) runMainReader(ep *hidEndpoint) {
 			m.mainWrEv = 0
 		}
 		m.mainEp = nil
-		m.mu.Unlock()
-		emitJSON(map[string]any{"type": "device_disconnected"})
-		return
+		disconnected = true
 	}
 	m.mu.Unlock()
+	m.mainWriteMu.Unlock()
+	if disconnected {
+		emitJSON(map[string]any{"type": "device_disconnected"})
+	}
 }
 
 func (m *hidManager) runConfigReader(ep *hidEndpoint) {
@@ -578,6 +595,7 @@ func (m *hidManager) runConfigReader(ep *hidEndpoint) {
 		}
 	}
 
+	m.configWriteMu.Lock()
 	m.mu.Lock()
 	if m.configEp == ep {
 		syscall.CloseHandle(ep.handle)
@@ -588,6 +606,7 @@ func (m *hidManager) runConfigReader(ep *hidEndpoint) {
 		m.configEp = nil
 	}
 	m.mu.Unlock()
+	m.configWriteMu.Unlock()
 }
 
 func (m *hidManager) scanOnce() {

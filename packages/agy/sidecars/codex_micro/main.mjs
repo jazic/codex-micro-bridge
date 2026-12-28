@@ -1,6 +1,5 @@
 import dgram from 'node:dgram';
 import net from 'node:net';
-import { createServer } from 'node:http';
 import { spawn, execFile } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, watch, writeFileSync, watchFile } from 'node:fs';
 import { basename, dirname, join, extname } from 'node:path';
@@ -31,6 +30,7 @@ import {
 import { ActionExecutor } from './actions.mjs';
 import { createOwnerCoordinator } from './owner.mjs';
 import { createTopBarPin } from './cdp-pin.mjs';
+import { createStandaloneServer } from './standalone-server.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = dirname(dirname(__dirname));
@@ -961,38 +961,7 @@ async function bootServer() {
       }
     );
     pages.set('/preload.js', () => ({ contentType: MIME['.js'], body: '' }));
-    const srv = createServer(async (req, res) => {
-      const url = new URL(req.url, 'http://127.0.0.1');
-      if (req.method === 'GET' && pages.has(url.pathname)) {
-        const out = await pages.get(url.pathname)();
-        res.writeHead(200, { 'Content-Type': out.contentType });
-        res.end(out.body);
-        return;
-      }
-      if (apis.has(url.pathname) && apis.get(url.pathname).has(req.method)) {
-        let body = '';
-        req.on('data', (c) => { body += c; });
-        req.on('end', async () => {
-          try {
-            const payload = body ? JSON.parse(body) : {};
-            const out = await apis.get(url.pathname).get(req.method)(payload);
-            if (out?.contentType && out?.body !== undefined) {
-              res.writeHead(200, { 'Content-Type': out.contentType });
-              res.end(out.body);
-            } else {
-              res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-              res.end(JSON.stringify(out));
-            }
-          } catch (err) {
-            res.writeHead(500, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: err.message }));
-          }
-        });
-        return;
-      }
-      res.writeHead(404);
-      res.end('Not found');
-    });
+    const { server: srv } = createStandaloneServer({ pages, apis });
     await new Promise((resolve) => srv.listen(portArg, '127.0.0.1', resolve));
     const addr = srv.address();
     console.log(JSON.stringify({ standalonePort: addr.port }));

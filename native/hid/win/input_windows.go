@@ -36,6 +36,7 @@ var (
 	procCloseDesktop             = modUser32.NewProc("CloseDesktop")
 
 	procGlobalAlloc   = modKernel32.NewProc("GlobalAlloc")
+	procGlobalSize    = modKernel32.NewProc("GlobalSize")
 	procGlobalLock    = modKernel32.NewProc("GlobalLock")
 	procGlobalUnlock  = modKernel32.NewProc("GlobalUnlock")
 	procGlobalFree    = modKernel32.NewProc("GlobalFree")
@@ -191,6 +192,8 @@ func sendScroll(dx, dy int32) {
 	}
 }
 
+const maxClipboardChars = 1 << 20
+
 func getClipboardText() (string, bool) {
 	r, _, _ := procOpenClipboard.Call(0)
 	if r == 0 {
@@ -201,12 +204,20 @@ func getClipboardText() (string, bool) {
 	if hMem == 0 {
 		return "", false
 	}
+	byteSize, _, _ := procGlobalSize.Call(hMem)
+	nChars := int(byteSize / 2)
+	if nChars <= 0 {
+		return "", false
+	}
+	if nChars > maxClipboardChars {
+		nChars = maxClipboardChars
+	}
 	ptr, _, _ := procGlobalLock.Call(hMem)
 	if ptr == 0 {
 		return "", false
 	}
 	defer procGlobalUnlock.Call(hMem)
-	u16 := unsafe.Slice((*uint16)(unsafe.Pointer(ptr)), 1<<20)
+	u16 := unsafe.Slice((*uint16)(unsafe.Pointer(ptr)), nChars)
 	return utf16PtrString(u16), true
 }
 

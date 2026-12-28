@@ -44,8 +44,23 @@ function fetchJson(url, timeoutMs = 2000) {
   });
 }
 
+export function isLoopbackWsUrl(wsUrl) {
+  try {
+    const u = new URL(String(wsUrl || ''));
+    if (u.protocol !== 'ws:' && u.protocol !== 'wss:') return false;
+    const host = u.hostname.toLowerCase();
+    return host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || host === '::1';
+  } catch {
+    return false;
+  }
+}
+
 function evalOnTarget(wsUrl, expression, timeoutMs = 3000) {
   return new Promise((resolve, reject) => {
+    if (!isLoopbackWsUrl(wsUrl)) {
+      reject(new Error('non-loopback cdp websocket url'));
+      return;
+    }
     if (typeof WebSocket !== 'function') {
       reject(new Error('WebSocket unavailable'));
       return;
@@ -217,7 +232,8 @@ function buildInjectScript({ extId, stateKey, title, panelUrl, version }) {
             const v = rootStyle.getPropertyValue(k).trim() || bodyStyle.getPropertyValue(k).trim();
             if (v) cssVariables[k] = v;
           }
-          iframe.contentWindow?.postMessage({ type: 'theme-change', payload: { cssVariables } }, '*');
+          const targetOrigin = new URL(CFG.panelUrl).origin;
+          iframe.contentWindow?.postMessage({ type: 'theme-change', payload: { cssVariables } }, targetOrigin);
         } catch {}
       };
       iframe.addEventListener('load', () => {
@@ -342,7 +358,7 @@ export function createTopBarPin({
     const targets = await fetchJson(`http://127.0.0.1:${dbgPort}/json/list`);
     if (!Array.isArray(targets)) return;
     const chatPages = targets.filter(
-      (t) => t && t.type === 'page' && t.webSocketDebuggerUrl && /^https?:\/\/(?:127\.0\.0\.1|localhost):\d+\/c\//i.test(String(t.url || ''))
+      (t) => t && t.type === 'page' && isLoopbackWsUrl(t.webSocketDebuggerUrl) && /^https?:\/\/(?:127\.0\.0\.1|localhost):\d+\/c\//i.test(String(t.url || ''))
     );
     for (const page of chatPages) {
       try { await evalOnTarget(page.webSocketDebuggerUrl, expr); } catch {}
@@ -387,8 +403,8 @@ export function createTopBarPin({
         const targets = await fetchJson(`http://127.0.0.1:${dbgPort}/json/list`);
         if (!Array.isArray(targets)) return { ok: false, reason: 'no_targets' };
         const page =
-          targets.find((t) => t && t.type === 'page' && t.webSocketDebuggerUrl && /^https?:\/\/(?:127\.0\.0\.1|localhost):\d+\/c\//i.test(String(t.url || ''))) ||
-          targets.find((t) => t && t.type === 'page' && t.webSocketDebuggerUrl && /^https?:\/\/(?:127\.0\.0\.1|localhost):\d+\/?/i.test(String(t.url || '')));
+          targets.find((t) => t && t.type === 'page' && isLoopbackWsUrl(t.webSocketDebuggerUrl) && /^https?:\/\/(?:127\.0\.0\.1|localhost):\d+\/c\//i.test(String(t.url || ''))) ||
+          targets.find((t) => t && t.type === 'page' && isLoopbackWsUrl(t.webSocketDebuggerUrl) && /^https?:\/\/(?:127\.0\.0\.1|localhost):\d+\/?/i.test(String(t.url || '')));
         if (!page) return { ok: false, reason: 'no_chat_page' };
         const cidJson = JSON.stringify(cid);
         const expr = `(() => {
