@@ -115,8 +115,8 @@ func TestConfigParserStripsWindowsZeroReportID(t *testing.T) {
 
 func TestHostTagForExeName(t *testing.T) {
 	cases := map[string]string{
-		`C:\Users\Alex\AppData\Local\Programs\Antigravity\Antigravity.exe`: "agy",
-		`C:\Users\Alex\AppData\Local\Programs\Orca\Orca.exe`:               "orca",
+		`C:\Users\User\AppData\Local\Programs\Antigravity\Antigravity.exe`: "agy",
+		`C:\Users\User\AppData\Local\Programs\Orca\Orca.exe`:               "orca",
 		`C:\Program Files\WindowsApps\OpenAI.ChatGPT\ChatGPT.exe`:          "codex",
 		`C:\Program Files\Codex\Codex.exe`:                                 "codex",
 		`C:\Program Files\Google\Chrome\Application\chrome.exe`:            "",

@@ -60,4 +60,15 @@ test('macOS helper: a held key is released on key-up, end of input and stop sign
   assert.deepEqual(await run([hold], eof), [[down], [up]]);
   assert.deepEqual(await run([hold], (child) => child.kill('SIGTERM')), [[down], [up]]);
   assert.deepEqual(await run([{ cmd: 'keystroke' }], eof), [[down, up], []]);
+
+  // activate_app rejects leading `-` (option injection guard).
+  const badAppChild = spawn(bin, [], { stdio: ['pipe', 'pipe', 'inherit'] });
+  let badAppOut = '';
+  badAppChild.stdout.on('data', (chunk) => (badAppOut += chunk));
+  const badAppClosed = new Promise((resolve) => badAppChild.on('close', resolve));
+  badAppChild.stdin.write(`${JSON.stringify({ cmd: 'activate_app', name: '-e' })}\n`);
+  badAppChild.stdin.end();
+  await badAppClosed;
+  const errLines = badAppOut.split('\n').filter((l) => l.includes('"cmd_error"')).map((l) => JSON.parse(l));
+  assert.deepEqual(errLines, [{ type: 'cmd_error', cmd: 'activate_app', error: 'invalid_app_name' }]);
 });

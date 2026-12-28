@@ -10,13 +10,23 @@
 // on-disk config/owner files (used by `orca plugin check` / `orca plugin test`).
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { ActionExecutor, parseShortcutString } from './actions.mjs'
 import { createMicKey } from './mic-key'
-import { describeBotWork, loadBots, loadBotWork, loadChatStates, openBotTarget, orcaCliCandidates, parseBotTarget, type BotWork } from './bots'
+import {
+  describeBotWork,
+  isSafeAgentId,
+  loadBots,
+  loadBotWork,
+  loadChatStates,
+  openBotTarget,
+  orcaCliCandidates,
+  parseBotTarget,
+  type BotWork
+} from './bots'
 import {
   ACTION_CATALOG,
   DATA_DIR,
@@ -997,7 +1007,12 @@ function resolveNativeBin(): string | null {
 
 let nativeDownloadPromise: Promise<string | null> | null = null
 
-function parseSha256ForAsset(sumsText: string, assetName: string): string | null {
+// Optional per-version pinned SHA-256 digests for release archives.
+// When populated for a released version + asset, verification requires an exact match
+// against both SHA256SUMS.txt and the pinned digest.
+export const PINNED_NATIVE_SHA256: Record<string, Partial<Record<string, string>>> = {}
+
+export function parseSha256ForAsset(sumsText: string, assetName: string): string | null {
   for (const rawLine of sumsText.split(/\r?\n/)) {
     const m = rawLine.trim().match(/^([a-f0-9]{64})\s+\*?(.+)$/i)
     if (m && m[2].trim() === assetName) return m[1].toLowerCase()
@@ -1005,9 +1020,65 @@ function parseSha256ForAsset(sumsText: string, assetName: string): string | null
   return null
 }
 
-function execFileAsync(cmd: string, args: string[]): Promise<void> {
+export function verifyArchiveSha256(
+  archiveBuf: any,
+  assetName: string,
+  sumsText: string,
+  version: string = PLUGIN_VERSION,
+  pinnedMap: Record<string, Partial<Record<string, string>>> = PINNED_NATIVE_SHA256
+): { ok: true; hash: string } | { ok: false; reason: string; expected?: string; actual?: string } {
+  const expectedHash = parseSha256ForAsset(sumsText, assetName)
+  if (!expectedHash) {
+    return { ok: false, reason: `SHA256SUMS.txt missing entry for ${assetName}` }
+  }
+  const actualHash = createHash('sha256').update(archiveBuf).digest('hex').toLowerCase()
+  if (actualHash !== expectedHash) {
+    return {
+      ok: false,
+      reason: `SHA256 mismatch for ${assetName}: expected ${expectedHash}, got ${actualHash}`,
+      expected: expectedHash,
+      actual: actualHash
+    }
+  }
+  const pinnedHash = pinnedMap[version]?.[assetName]?.toLowerCase()
+  if (pinnedHash && actualHash !== pinnedHash) {
+    return {
+      ok: false,
+      reason: `Pinned SHA256 mismatch for ${assetName} (v${version}): expected ${pinnedHash}, got ${actualHash}`,
+      expected: pinnedHash,
+      actual: actualHash
+    }
+  }
+  return { ok: true, hash: actualHash }
+}
+
+const WIN_ZIP_EXTRACT_PS = [
+  '$ErrorActionPreference = "Stop"',
+  'Add-Type -AssemblyName System.IO.Compression.FileSystem',
+  '$destRoot = [System.IO.Path]::GetFullPath($env:CODEX_EXTRACT_DIR)',
+  'if (-not $destRoot.EndsWith([System.IO.Path]::DirectorySeparatorChar)) { $destRoot += [System.IO.Path]::DirectorySeparatorChar }',
+  '$zip = [System.IO.Compression.ZipFile]::OpenRead($env:CODEX_ARCHIVE_PATH)',
+  'try {',
+  '  $found = $false',
+  '  foreach ($entry in $zip.Entries) {',
+  '    $targetPath = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($destRoot, $entry.FullName))',
+  '    if (-not $targetPath.StartsWith($destRoot, [System.StringComparison]::OrdinalIgnoreCase)) {',
+  '      throw "Zip entry escapes destination: $($entry.FullName)"',
+  '    }',
+  '    if ($entry.FullName -eq $env:CODEX_EXPECTED_BIN) {',
+  '      [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $targetPath, $true)',
+  '      $found = $true',
+  '    }',
+  '  }',
+  '  if (-not $found) { throw "Archive missing expected entry: $($env:CODEX_EXPECTED_BIN)" }',
+  '} finally {',
+  '  $zip.Dispose()',
+  '}'
+].join('; ')
+
+function execFileAsync(cmd: string, args: string[], env?: Record<string, string | undefined>): Promise<void> {
   return new Promise((resolve, reject) => {
-    execFile(cmd, args, { timeout: 30000 }, (err: any) => {
+    execFile(cmd, args, { timeout: 30000, ...(env ? { env } : {}) }, (err: any) => {
       if (err) reject(err)
       else resolve()
     })
@@ -1027,42 +1098,33 @@ async function downloadNativeBinForPlatform(): Promise<string | null> {
   const destBin = join(destDir, exeName)
   if (existsSync(destBin)) return destBin
 
-  const baseUrls = [
-    `https://github.com/${GITHUB_REPO}/releases/download/v${PLUGIN_VERSION}`,
-    `https://github.com/${GITHUB_REPO}/releases/latest/download`
-  ]
+  // Require the exact release matching PLUGIN_VERSION (no silent latest fallback).
+  const baseUrl = `https://github.com/${GITHUB_REPO}/releases/download/v${PLUGIN_VERSION}`
 
   let archiveBuf: any = null
   let sumsText = ''
   let lastErr = ''
 
-  for (const baseUrl of baseUrls) {
-    try {
-      log(`Downloading native HID bridge (${archiveName}) from ${baseUrl}...`)
-      const [archRes, sumsRes] = await Promise.all([
-        fetch(`${baseUrl}/${archiveName}`, {
-          headers: { 'User-Agent': `codex-micro-bridge/${PLUGIN_VERSION}` },
-          signal: AbortSignal.timeout(30000)
-        }),
-        fetch(`${baseUrl}/SHA256SUMS.txt`, {
-          headers: { 'User-Agent': `codex-micro-bridge/${PLUGIN_VERSION}` },
-          signal: AbortSignal.timeout(15000)
-        })
-      ])
-      if (archRes.status === 404 || sumsRes.status === 404) {
-        lastErr = `HTTP ${archRes.status}/${sumsRes.status}`
-        continue
-      }
-      if (!archRes.ok || !sumsRes.ok) {
-        lastErr = `HTTP ${archRes.status}/${sumsRes.status}`
-        break
-      }
+  try {
+    log(`Downloading native HID bridge (${archiveName}) from ${baseUrl}...`)
+    const [archRes, sumsRes] = await Promise.all([
+      fetch(`${baseUrl}/${archiveName}`, {
+        headers: { 'User-Agent': `codex-micro-bridge/${PLUGIN_VERSION}` },
+        signal: AbortSignal.timeout(30000)
+      }),
+      fetch(`${baseUrl}/SHA256SUMS.txt`, {
+        headers: { 'User-Agent': `codex-micro-bridge/${PLUGIN_VERSION}` },
+        signal: AbortSignal.timeout(15000)
+      })
+    ])
+    if (!archRes.ok || !sumsRes.ok) {
+      lastErr = `HTTP ${archRes.status}/${sumsRes.status}`
+    } else {
       archiveBuf = Buffer.from(await archRes.arrayBuffer())
       sumsText = await sumsRes.text()
-      break
-    } catch (err: any) {
-      lastErr = err?.message || String(err)
     }
+  } catch (err: any) {
+    lastErr = err?.message || String(err)
   }
 
   if (!archiveBuf || !sumsText) {
@@ -1070,44 +1132,42 @@ async function downloadNativeBinForPlatform(): Promise<string | null> {
     return null
   }
 
-  const expectedHash = parseSha256ForAsset(sumsText, archiveName)
-  if (!expectedHash) {
-    log(`SHA256SUMS.txt missing entry for ${archiveName}`)
-    return null
-  }
-  const actualHash = createHash('sha256').update(archiveBuf).digest('hex').toLowerCase()
-  if (actualHash !== expectedHash) {
-    log(`SHA256 mismatch for ${archiveName}: expected ${expectedHash}, got ${actualHash}`)
+  const verified = verifyArchiveSha256(archiveBuf, archiveName, sumsText, PLUGIN_VERSION)
+  if (!verified.ok) {
+    log(verified.reason)
     return null
   }
 
   const tmpDir = join(DATA_DIR, 'native', `.tmp-${process.pid}-${Date.now()}`)
   try {
-    mkdirSync(tmpDir, { recursive: true })
+    mkdirSync(tmpDir, { recursive: true, mode: 0o700 })
     const archivePath = join(tmpDir, archiveName)
     const extractDir = join(tmpDir, 'out')
-    mkdirSync(extractDir, { recursive: true })
-    writeFileSync(archivePath, archiveBuf)
+    mkdirSync(extractDir, { recursive: true, mode: 0o700 })
+    writeFileSync(archivePath, archiveBuf, { mode: 0o600 })
 
     if (isWin) {
-      const psArch = archivePath.replace(/'/g, "''")
-      const psOut = extractDir.replace(/'/g, "''")
-      await execFileAsync('powershell', [
-        '-NoProfile',
-        '-Command',
-        `Expand-Archive -LiteralPath '${psArch}' -DestinationPath '${psOut}' -Force`
-      ])
+      await execFileAsync(
+        'powershell',
+        ['-NoProfile', '-Command', WIN_ZIP_EXTRACT_PS],
+        {
+          ...process.env,
+          CODEX_ARCHIVE_PATH: archivePath,
+          CODEX_EXTRACT_DIR: extractDir,
+          CODEX_EXPECTED_BIN: exeName
+        }
+      )
     } else {
       await execFileAsync('tar', ['-xzf', archivePath, '-C', extractDir, exeName])
     }
 
     const extractedBin = join(extractDir, exeName)
-    if (!existsSync(extractedBin)) {
-      log(`Archive ${archiveName} did not contain ${exeName}`)
+    if (!existsSync(extractedBin) || !lstatSync(extractedBin).isFile()) {
+      log(`Archive ${archiveName} did not contain regular file ${exeName}`)
       return null
     }
-    if (!isWin) chmodSync(extractedBin, 0o755)
-    mkdirSync(destDir, { recursive: true })
+    if (!isWin) chmodSync(extractedBin, 0o700)
+    mkdirSync(destDir, { recursive: true, mode: 0o700 })
     renameSync(extractedBin, destBin)
     log(`Native HID bridge verified (SHA256) and cached at ${destBin}`)
     return destBin
@@ -1424,12 +1484,20 @@ function testLed(): MicroState {
 function applyConfigPatch(patch: MicroConfigPatch): MicroState {
   if (patch.keyBindings || patch.rawKeyAliases || patch.splitMicKey !== undefined) micKey.reset('settings change')
   if (noHardware) {
-    const keyBindings = { ...(config.keyBindings || {}), ...(patch.keyBindings || {}) }
+    const forbidden = new Set(['__proto__', 'constructor', 'prototype'])
+    const keyBindings = { ...(config.keyBindings || {}) }
     for (const [k, v] of Object.entries(patch.keyBindings || {})) {
+      if (forbidden.has(k) || !v || typeof v !== 'object') continue
       keyBindings[k] = { ...(keyBindings[k] || {}), ...v }
     }
-    const made90PhysicalMap = { ...(config.made90PhysicalMap || {}), ...(patch.made90PhysicalMap || {}) }
-    const rawKeyAliases = { ...(config.rawKeyAliases || {}), ...(patch.rawKeyAliases || {}) }
+    const made90PhysicalMap = { ...(config.made90PhysicalMap || {}) }
+    for (const [k, v] of Object.entries(patch.made90PhysicalMap || {})) {
+      if (!forbidden.has(k) && typeof v === 'string' && v) made90PhysicalMap[k] = v
+    }
+    const rawKeyAliases = { ...(config.rawKeyAliases || {}) }
+    for (const [k, v] of Object.entries(patch.rawKeyAliases || {})) {
+      if (!forbidden.has(k) && typeof v === 'string' && v) rawKeyAliases[k] = v
+    }
     config = mergeConfig({ ...config, ...patch, keyBindings, made90PhysicalMap, rawKeyAliases })
   } else {
     try {
@@ -1476,7 +1544,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   try {
     const pins = await orca.storage.get('orcaPinnedSlots')
     if (Array.isArray(pins)) {
-      orcaPinnedSlots = [0, 1, 2, 3, 4, 5].map((i) => (typeof pins[i] === 'string' && pins[i] ? String(pins[i]) : null))
+      orcaPinnedSlots = [0, 1, 2, 3, 4, 5].map((i) => (typeof pins[i] === 'string' && isSafeAgentId(pins[i]) ? String(pins[i]) : null))
     }
   } catch {}
   try {
@@ -1555,7 +1623,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   disposables.push(
     orca.panels.handle('micro.setSlotPin', async (input: any) => {
       const index = Math.max(0, Math.min(5, Number(input?.index || 0)))
-      const agentId = typeof input?.agentId === 'string' && input.agentId.trim() ? input.agentId.trim() : null
+      const rawAgentId = typeof input?.agentId === 'string' ? input.agentId.trim() : ''
+      if (rawAgentId && !isSafeAgentId(rawAgentId)) {
+        throw new Error('Invalid agent or bot identifier')
+      }
+      const agentId = rawAgentId || null
       if (agentId) {
         orcaPinnedSlots = orcaPinnedSlots.map((id) => (id === agentId ? null : id))
       }

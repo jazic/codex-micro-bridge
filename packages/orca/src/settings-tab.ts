@@ -13,9 +13,13 @@ export async function openSettingsTab(dataDir: string = DATA_DIR): Promise<strin
   const file = join(dir, 'Codex Micro Settings')
   let reason = ''
   try {
-    mkdirSync(dir, { recursive: true })
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
     if (!existsSync(file)) {
-      writeFileSync(file, 'Open this file in Orca to see the Codex Micro settings. Nothing is saved here; settings are in ../config.json.\n')
+      writeFileSync(
+        file,
+        'Open this file in Orca to see the Codex Micro settings. Nothing is saved here; settings are in ../config.json.\n',
+        { mode: 0o600 }
+      )
     }
     for (const key of PLUGIN_KEYS) {
       try {

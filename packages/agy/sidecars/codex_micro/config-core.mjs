@@ -29,6 +29,19 @@ export const DEFAULT_MADE90_MAP = {
   num_dot: 'cmd_1',
 };
 
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const isSafeKey = (k) => typeof k === 'string' && k.length > 0 && !FORBIDDEN_KEYS.has(k);
+
+function sanitizePlainObject(obj) {
+  const out = {};
+  if (!obj || typeof obj !== 'object') return out;
+  for (const [k, v] of Object.entries(obj)) {
+    if (!isSafeKey(k)) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
 export function createConfigCore({
   configPath = '',
   defaultKeyBindings = {},
@@ -106,19 +119,22 @@ export function createConfigCore({
 
     if (raw.keyBindings && typeof raw.keyBindings === 'object') {
       for (const [k, v] of Object.entries(raw.keyBindings)) {
+        if (!isSafeKey(k)) continue;
         if (v && typeof v === 'object' && typeof v.action === 'string') {
-          base.keyBindings[k] = { ...base.keyBindings[k], ...v };
+          base.keyBindings[k] = { ...base.keyBindings[k], ...sanitizePlainObject(v) };
         }
       }
     }
     if (Number(raw.made90MapVersion || 1) >= 2 && raw.made90PhysicalMap && typeof raw.made90PhysicalMap === 'object') {
       for (const [k, v] of Object.entries(raw.made90PhysicalMap)) {
+        if (!isSafeKey(k)) continue;
         if (typeof v === 'string' && v) base.made90PhysicalMap[k] = v;
       }
     }
     base.made90MapVersion = 2;
     if (raw.rawKeyAliases && typeof raw.rawKeyAliases === 'object') {
       for (const [k, v] of Object.entries(raw.rawKeyAliases)) {
+        if (!isSafeKey(k)) continue;
         if (typeof v === 'string' && v) base.rawKeyAliases[k] = v;
       }
     }
@@ -156,34 +172,53 @@ export function createConfigCore({
       rawKeyAliases: structuredClone(current.rawKeyAliases || {}),
     };
     for (const [k, v] of Object.entries(patch)) {
+      if (!isSafeKey(k)) continue;
       if (k === 'keyBindings' || k === 'made90PhysicalMap' || k === 'rawKeyAliases') continue;
       if (v !== undefined) next[k] = v;
     }
     if (patch.keyBindings && typeof patch.keyBindings === 'object') {
       if (replaceMaps) {
-        next.keyBindings = structuredClone(patch.keyBindings);
+        const cleanBindings = {};
+        for (const [k, v] of Object.entries(patch.keyBindings)) {
+          if (!isSafeKey(k) || !v || typeof v !== 'object') continue;
+          cleanBindings[k] = structuredClone(sanitizePlainObject(v));
+        }
+        next.keyBindings = cleanBindings;
       } else {
         for (const [k, v] of Object.entries(patch.keyBindings)) {
+          if (!isSafeKey(k)) continue;
           if (v && typeof v === 'object') {
-            next.keyBindings[k] = { ...(next.keyBindings[k] || {}), ...v };
+            next.keyBindings[k] = { ...(next.keyBindings[k] || {}), ...sanitizePlainObject(v) };
           }
         }
       }
     }
     if (patch.made90PhysicalMap && typeof patch.made90PhysicalMap === 'object') {
       if (replaceMaps) {
-        next.made90PhysicalMap = structuredClone(patch.made90PhysicalMap);
+        const cleanPhys = {};
+        for (const [k, v] of Object.entries(patch.made90PhysicalMap)) {
+          if (!isSafeKey(k)) continue;
+          if (typeof v === 'string' && v) cleanPhys[k] = v;
+        }
+        next.made90PhysicalMap = cleanPhys;
       } else {
         for (const [k, v] of Object.entries(patch.made90PhysicalMap)) {
+          if (!isSafeKey(k)) continue;
           if (typeof v === 'string' && v) next.made90PhysicalMap[k] = v;
         }
       }
     }
     if (patch.rawKeyAliases && typeof patch.rawKeyAliases === 'object') {
       if (replaceMaps) {
-        next.rawKeyAliases = structuredClone(patch.rawKeyAliases);
+        const cleanAliases = {};
+        for (const [k, v] of Object.entries(patch.rawKeyAliases)) {
+          if (!isSafeKey(k)) continue;
+          if (typeof v === 'string' && v) cleanAliases[k] = v;
+        }
+        next.rawKeyAliases = cleanAliases;
       } else {
         for (const [k, v] of Object.entries(patch.rawKeyAliases)) {
+          if (!isSafeKey(k)) continue;
           if (typeof v === 'string' && v) next.rawKeyAliases[k] = v;
         }
       }

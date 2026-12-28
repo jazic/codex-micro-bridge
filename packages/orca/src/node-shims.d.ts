@@ -17,9 +17,10 @@ declare module 'node:crypto' {
 }
 declare module 'node:fs' {
   export const existsSync: (path: string) => boolean
+  export const lstatSync: (path: string) => { isFile(): boolean; isSymbolicLink(): boolean }
   export const readFileSync: (path: string, encoding: string) => string
-  export const mkdirSync: (path: string, options?: { recursive?: boolean }) => any
-  export const writeFileSync: (path: string, data: any) => void
+  export const mkdirSync: (path: string, options?: { recursive?: boolean; mode?: number }) => any
+  export const writeFileSync: (path: string, data: any, options?: { mode?: number }) => void
   export const renameSync: (oldPath: string, newPath: string) => void
   export const rmSync: (path: string, options?: { recursive?: boolean; force?: boolean }) => void
   export const chmodSync: (path: string, mode: number) => void

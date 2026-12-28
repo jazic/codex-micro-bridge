@@ -7,3 +7,10 @@ dist/
 *.exe
 packages/agy/native/
 packages/orca/native/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.log
+keymap*.json

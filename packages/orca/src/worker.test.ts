@@ -3,12 +3,23 @@
 process.env.MICRO_ORCA_NO_HARDWARE = '1'
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import { DEFAULT_MADE90_MAP, loadConfig, patchConfig, saveConfig } from './config.mjs'
 import { parseShortcutString } from './actions.mjs'
-import { cli, describeBotWork } from './bots'
+import {
+  cli,
+  describeBotWork,
+  isSafeAgentId,
+  isSafeBotId,
+  isSafeChatId,
+  isSafeServerName,
+  loadBotWork,
+  openBotTarget,
+  parseBotTarget
+} from './bots'
 import { createMicKey, MAX_HOLD_MS } from './mic-key'
 import { createOwnerCoordinator } from './owner.mjs'
 import { openSettingsTab } from './settings-tab'
@@ -92,16 +103,16 @@ test('bot keys open the current Home chat or one exact chat, and say why when th
   cli.run = async (args: string[]) => {
     const cmd = args.join(' ')
     if (cmd === 'bot list') {
-      return { bots: [{ id: 'b1', name: 'COS' }, { id: 'b2', name: 'Settled PM2', server: { name: 'sc-hetzner' } }] }
+      return { bots: [{ id: 'b1', name: 'Bot A' }, { id: 'b2', name: 'Remote Bot', server: { name: 'example-server' } }] }
     }
     if (args[1] === 'item') return { counts: { done: 4, needs_you: 2, in_progress: 1 } }
     if (cmd === 'agent list') return { agents: [{ orcaSessionId: home, state: 'working', updatedAt: 5 }] }
     if (deleted) throw new Error('No bot named b1')
     if (cmd === 'bot chats --bot b1') {
-      return { chats: [{ id: home, title: 'Home', home: true }, { id: 'c1', title: 'Gifts', home: false }] }
+      return { chats: [{ id: home, title: 'Home', home: true }, { id: 'c1', title: 'General', home: false }] }
     }
     if (args[2] === 'open') {
-      if (args[3] === 'gone') throw new Error('COS has no chat gone. `orca bot chats --bot COS --all` lists them.')
+      if (args[3] === 'gone') throw new Error('Bot A has no chat gone. `orca bot chats --bot b1 --all` lists them.')
       assert.deepEqual(args.slice(4), ['--bot', 'b1', '--focus'])
       opened.push(args[3])
       return { focused: true }
@@ -119,10 +130,10 @@ test('bot keys open the current Home chat or one exact chat, and say why when th
     await pin(1, 'botchat:b1:c1')
     await settle()
     let state: any = await worker.request('micro.getState')
-    assert.deepEqual(state.bots.map((b: any) => [b.name, b.server, b.chats.length]), [['COS', null, 1], ['Settled PM2', 'sc-hetzner', 0]])
-    assert.deepEqual([state.slots[0].workspaceName, state.slots[0].phase, state.slots[0].working], ['COS', 'bot_needs_you', true])
+    assert.deepEqual(state.bots.map((b: any) => [b.name, b.server, b.chats.length]), [['Bot A', null, 1], ['Remote Bot', 'example-server', 0]])
+    assert.deepEqual([state.slots[0].workspaceName, state.slots[0].phase, state.slots[0].working], ['Bot A', 'bot_needs_you', true])
     assert.equal(state.slots[0].tasks, '2 need you, 1 in progress · chat is working')
-    assert.equal(state.slots[1].title, 'Gifts')
+    assert.equal(state.slots[1].title, 'General')
     // Unpinned keys still fill with project agents.
     assert.equal(state.slots[2].agentId, 'sess-2')
 
@@ -167,10 +178,10 @@ test('a bot on a paired server opens by link, shows its tasks, and turns unknown
   cli.run = async (args: string[]) => {
     const cmd = args.join(' ')
     if (cmd === 'bot list') {
-      return { bots: listed ? [{ id: 'r1', name: 'BIY PM', server: { name: 'hz' } }] : [], unreachable: down ? [{ name: 'hz' }] : [] }
+      return { bots: listed ? [{ id: 'r1', name: 'Bot B', server: { name: 'remote-host' } }] : [], unreachable: down ? [{ name: 'remote-host' }] : [] }
     }
     if (cmd === 'agent list') return { agents: [] }
-    if (!cmd.endsWith('--environment hz')) throw new Error('No bot named r1')
+    if (!cmd.endsWith('--environment remote-host')) throw new Error('No bot named r1')
     if (down) throw new Error('unreachable')
     if (args[1] === 'item') return { counts: { waiting: 1, done: 3 } }
     if (args[0] === 'agent') return { agents: [{ orcaSessionId: 'h1', state: 'working' }] }
@@ -194,8 +205,8 @@ test('a bot on a paired server opens by link, shows its tasks, and turns unknown
     await worker.request('micro.refresh')
     await settle()
     state = await worker.request('micro.focusSlot', { index: 0 })
-    assert.deepEqual([state.slots[0].workspaceName, state.slots[0].phase], ['BIY PM', 'bot_unknown'])
-    assert.match(state.botError.message, /cannot reach hz/)
+    assert.deepEqual([state.slots[0].workspaceName, state.slots[0].phase], ['Bot B', 'bot_unknown'])
+    assert.match(state.botError.message, /cannot reach remote-host/)
     assert.equal(links.length, 1)
   } finally {
     Object.assign(cli, real)
@@ -560,4 +571,124 @@ test('layer 2 only: acts and lights on layer 2, stays silent elsewhere, and neve
     bridge.receive({ type: 'device_disconnected' })
     await worker.deactivate()
   }
+})
+
+test('CLI identifier validation rejects option injection while preserving real Orca IDs', async () => {
+  // Valid real-world Orca IDs, UUIDs, session IDs, bot targets, and server names
+  const sampleUuid = '11111111-2222-4333-8444-555555555555'
+  const sampleSessionId = 'orca_session_id:00000000-0000-4000-8000-000000000001'
+  assert.equal(isSafeBotId('b1'), true)
+  assert.equal(isSafeBotId(sampleUuid), true)
+  assert.equal(isSafeChatId(`chat:${sampleSessionId}`), true)
+  assert.equal(isSafeServerName('example-server'), true)
+  assert.equal(isSafeServerName('relayed-wsl:ubuntu-24.04'), true)
+  assert.equal(isSafeAgentId(sampleSessionId), true)
+  assert.equal(isSafeAgentId('bot:b1'), true)
+  assert.equal(isSafeAgentId(`botchat:b1:chat:${sampleSessionId}`), true)
+  assert.deepEqual(parseBotTarget(`botchat:b1:chat:${sampleSessionId}`), {
+    botId: 'b1',
+    chatId: `chat:${sampleSessionId}`
+  })
+
+  // Leading `-`, whitespace, and control characters must be rejected
+  for (const bad of ['-x', '--all', '--host=evil', 'a b', 'a\nb', 'a\tb', 'a\x00b', '']) {
+    assert.equal(isSafeBotId(bad), false, `botId should reject ${JSON.stringify(bad)}`)
+    assert.equal(isSafeChatId(bad), false, `chatId should reject ${JSON.stringify(bad)}`)
+    assert.equal(isSafeServerName(bad), false, `server should reject ${JSON.stringify(bad)}`)
+    assert.equal(isSafeAgentId(bad), false, `agentId should reject ${JSON.stringify(bad)}`)
+  }
+  assert.equal(parseBotTarget('bot:--all'), null)
+  assert.equal(parseBotTarget('botchat:b1:--focus'), null)
+  assert.equal(parseBotTarget('botchat:--bot:c1'), null)
+  assert.equal(parseBotTarget('botchat:b1:c1 --focus'), null)
+  assert.equal(isSafeAgentId('bot:--all'), false)
+  assert.equal(isSafeAgentId('botchat:b1:--focus'), false)
+
+  // loadBotWork refuses to invoke CLI when bot.id or bot.server is unsafe
+  const realRun = cli.run
+  let cliCalled = false
+  cli.run = async () => {
+    cliCalled = true
+    return {}
+  }
+  try {
+    assert.deepEqual(
+      await loadBotWork({ id: '--all', name: 'Bad', server: null, homeChatId: null, chats: [] }),
+      { counts: null, state: '' }
+    )
+    assert.deepEqual(
+      await loadBotWork({ id: 'b1', name: 'Bad', server: '--pairing-code', homeChatId: null, chats: [] }),
+      { counts: null, state: '' }
+    )
+    assert.equal(cliCalled, false)
+
+    // openBotTarget refuses an unsafe dynamically fetched Home chat ID before invoking `bot chats open`
+    const calls: string[][] = []
+    cli.run = async (args: string[]) => {
+      calls.push(args)
+      return { chats: [{ id: '--all', home: true }] }
+    }
+    await assert.rejects(() => openBotTarget('bot:b1'), /Invalid chat identifier/)
+    assert.equal(calls.length, 1)
+  } finally {
+    cli.run = realRun
+  }
+
+  // micro.setSlotPin rejects invalid identifiers and accepts real Orca IDs
+  const host = mockHost({
+    results: {
+      ...RESULTS,
+      'agents.list': {
+        agents: [
+          ...RESULTS['agents.list'].agents,
+          {
+            terminalId: null,
+            title: 'Session chat',
+            agent: 'claude',
+            state: 'working',
+            stateStartedAt: 500,
+            sessionId: sampleSessionId
+          }
+        ]
+      }
+    }
+  })
+  const worker = await mountWorker(main, { host })
+  try {
+    await assert.rejects(() => worker.request('micro.setSlotPin', { index: 0, agentId: '--all' }), /Invalid agent or bot identifier/)
+    await assert.rejects(() => worker.request('micro.setSlotPin', { index: 0, agentId: 'bot:--bad' }), /Invalid agent or bot identifier/)
+    await assert.rejects(
+      () => worker.request('micro.setSlotPin', { index: 0, agentId: 'botchat:b1:--focus' }),
+      /Invalid agent or bot identifier/
+    )
+    const ok: any = await worker.request('micro.setSlotPin', {
+      index: 0,
+      agentId: sampleSessionId
+    })
+    assert.equal(ok.slots[0].agentId, sampleSessionId)
+    assert.equal(ok.slots[0].pinned, true)
+  } finally {
+    await worker.deactivate()
+  }
+})
+
+test('verifyArchiveSha256 validates SHA256SUMS.txt and optional pinned digests', () => {
+  const payload = Buffer.from('native-binary-archive-bytes')
+  const digest = createHash('sha256').update(payload).digest('hex')
+  const asset = 'codex-micro-bridge-darwin.tar.gz'
+  const sums = `${digest}  ${asset}\n`
+
+  assert.deepEqual(main.verifyArchiveSha256(payload, asset, sums, '0.2.1', {}), { ok: true, hash: digest })
+  assert.equal(main.verifyArchiveSha256(Buffer.from('tampered'), asset, sums, '0.2.1', {}).ok, false)
+  assert.equal(main.verifyArchiveSha256(payload, asset, 'deadbeef  other.tar.gz\n', '0.2.1', {}).ok, false)
+
+  // Pinned digest enforced when present for the version + asset
+  assert.deepEqual(main.verifyArchiveSha256(payload, asset, sums, '0.2.1', { '0.2.1': { [asset]: digest } }), {
+    ok: true,
+    hash: digest
+  })
+  const pinnedMismatch = main.verifyArchiveSha256(payload, asset, sums, '0.2.1', {
+    '0.2.1': { [asset]: '0'.repeat(64) }
+  })
+  assert.equal(pinnedMismatch.ok, false)
 })
