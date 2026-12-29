@@ -133,17 +133,24 @@ function notifySidecar() {
       return;
     }
     const sock = dgram.createSocket('udp4');
-    const timer = setTimeout(() => {
+    let settled = false;
+    let timer;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
       try { sock.close(); } catch {}
       resolve();
-    }, 100);
+    };
+    timer = setTimeout(done, 100);
     timer.unref?.();
+    sock.once('error', done);
     const buf = Buffer.from('refresh');
-    sock.send(buf, port, '127.0.0.1', () => {
-      clearTimeout(timer);
-      try { sock.close(); } catch {}
-      resolve();
-    });
+    try {
+      sock.send(buf, port, '127.0.0.1', done);
+    } catch {
+      done();
+    }
   });
 }
 
